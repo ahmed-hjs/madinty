@@ -29,9 +29,10 @@ Projet Web – Sup'Com, Groupe 4 (Haj Said Ahmed, Laouini Rawand), encadré par 
 |---|---|
 | **Public** | Accueil avec carte interactive (filtres, heatmap), fiche d'un signalement, organismes partenaires, « Comment ça marche », contact |
 | **Authentification** | Inscription citoyen, connexion, mot de passe oublié / réinitialisation (lien à usage unique), rôles |
-| **Citoyen** | Nouveau signalement (photos, géolocalisation, détection de doublons), soutien d'un signalement, suivi (« Mes signalements »), confirmation ou contestation de la résolution, notifications |
+| **Citoyen** | Tableau de bord, nouveau signalement (photos, géolocalisation, détection de doublons), soutien d'un signalement, suivi (« Mes signalements »), confirmation ou contestation de la résolution |
 | **Organisme** | Tableau de bord, signalements reçus, acceptation / rejet motivé, priorité, affectation d’interventions, équipes, contestations, indicateurs |
 | **Terrain** | Missions affectées, démarrage, avancement, compte rendu, photos avant / après, soumission à validation |
+| **Compte (tous les rôles)** | Notifications (cloche avec compteur de non lues, rappel « Le problème est-il bien réglé ? »), profil (nom, changement de mot de passe) |
 | **Administration** | Tableau de bord, utilisateurs et rôles, organismes, catégories, paramètres (délai de contestation), contestations escaladées, journaux d'audit |
 
 > **Avancement du frontend :** les espaces **Public**, **Citoyen**, **Organisme**, **Terrain** et **Administration** sont disponibles. L’administration des organismes reste consultative ; leur création/modification n’est pas proposée par l’API actuelle.
@@ -79,15 +80,16 @@ madinty/
 │   ├── Dockerfile · nginx.conf
 │   └── src/
 │       ├── index.html · main.ts · styles.scss
+│       ├── environments/       URL de l'API : développement (localhost:3000) et production (/api)
 │       ├── assets/             Favicon et ressources statiques
 │       └── app/
 │           ├── app.routes.ts · app.config.ts · app.component.ts
 │           ├── core/           Socle technique (sans interface)
-│           │   ├── config/        URL de l'API
-│           │   ├── guards/        Protection des routes par rôle
+│           │   ├── config/        URL de l'API (lue depuis src/environments/)
+│           │   ├── guards/        Protection des routes (connexion, rôle)
 │           │   ├── interceptors/  Jeton JWT sur les requêtes
 │           │   ├── models/        Types et modèles (auth, signalements)
-│           │   ├── services/      Appels API (auth, signalements, public)
+│           │   ├── services/      Appels API (auth, signalements, public, organisme, équipe, admin, notifications)
 │           │   └── utils/         Validateurs, mots de passe, erreurs
 │           ├── shared/         Composants réutilisables
 │           │   ├── icon · map · site-header · site-footer
@@ -95,15 +97,17 @@ madinty/
 │           │   └── styles/        Styles partagés
 │           └── features/       Une page ou un espace = un dossier
 │               ├── home/ · organismes/ · info/ · signalement/
-│               ├── citoyen/       Nouveau signalement, mes signalements
+│               ├── citoyen/       Tableau de bord, nouveau signalement, mes signalements
+│               ├── organisme/ · terrain/ · admin/   Espaces protégés par rôle
+│               ├── compte/        Notifications et profil
 │               └── auth/          Fenêtre de connexion / inscription
 │
 ├── backend/                    API Node.js / Express
 │   ├── Dockerfile
 │   ├── tests/                  Tests automatisés (Node.js)
-│   │   ├── api/                API testée en mémoire 
-│   │   ├── smoke.js            Scénario réel de bout en bout  
-│   │   └── smoke_workflow.js   Parcours complet d'un signalement           
+│   │   ├── app.test.js         API testée en mémoire
+│   │   ├── smoke.js            Scénario réel de bout en bout
+│   │   └── smoke_workflow.js   Parcours complet d'un signalement
 │   ├── uploads/                Photos envoyées (non versionnées)
 │   └── src/
 │       ├── index.js            Point d'entrée
@@ -160,6 +164,8 @@ docker compose up --build
 
 (avec une ancienne version de Docker : `docker-compose up --build`)
 
+L'adresse de l'API dépend de l'environnement de build : `http://localhost:3000/api` en développement (`ng serve`), `/api` en production (image `prod`, où nginx redirige `/api` vers le backend). Elle se règle dans `frontend/src/environments/`.
+
 Le premier démarrage prend quelques minutes (téléchargement des images, installation des dépendances). La base est créée et remplie automatiquement.
 
 **5. Ouvrir l'application**
@@ -191,7 +197,7 @@ Créés par `db/init/03-seed-data.sql` (données fictives).
 
 Une fois connectée, Amel accède à l'espace citoyen : nouveau signalement, mes signalements, soutiens, confirmation ou contestation d'une résolution.
 
-Autres comptes du jeu de données (même mot de passe `Test1234!`). Leur interface n'étant pas encore développée, ils servent pour l'instant à tester l'API :
+Autres comptes du jeu de données (même mot de passe `Test1234!`) ; chacun est redirigé vers l'espace de son rôle après connexion :
 
 | Rôle | E-mail |
 |---|---|
@@ -203,24 +209,26 @@ Vous pouvez aussi créer un compte citoyen depuis le bouton **S'inscrire**.
 
 ## Tests
 
-Les tests du backend sont dans `backend/tests/` et se lancent simplement avec `node`, depuis le dossier `backend`.
+Les tests du backend sont dans `backend/tests/` et se lancent depuis le dossier `backend`.
 
 ```bash
 cd backend
 npm install
-node tests/api/app.test.js
+npm test              # tests de l'API, sans base de données
+npm run test:smoke    # scénarios de bout en bout, application lancée
 ```
 
 | Fichier | Contenu | Prérequis |
 |---|---|---|
-| `tests/api/app.test.js` | Tests de l'API : routes inconnues (404), routes protégées (401), JSON invalide (400), inscription refusée (mot de passe faible, consentement manquant), en-têtes de sécurité, CORS | Aucun : la base de données n'est pas nécessaire |
+| `tests/app.test.js` | Tests de l'API : routes inconnues (404), routes protégées (401), JSON invalide (400), inscription refusée (mot de passe faible, consentement manquant), en-têtes de sécurité, CORS | Aucun : la base de données n'est pas nécessaire |
 | `tests/smoke.js` | Scénario réel : santé de l'API, catégories, connexion, signalements | Application lancée avec `docker compose up` |
-| `tests/smoke_workflow.js` | Parcours complet d'un signalement | Application lancée avec `docker compose up` |
+| `tests/smoke_workflow.js` | Parcours complet : signalement, acceptation, intervention, détail côté organisme, validation, confirmation | Application lancée avec `docker compose up` |
 
 Avec Docker (sans rien installer) :
 
 ```bash
-docker compose exec backend node tests/api/app.test.js
+docker compose exec backend npm test
+docker compose exec backend npm run test:smoke
 ```
 
 > Les tests du frontend (Angular) ne sont pas encore écrits.

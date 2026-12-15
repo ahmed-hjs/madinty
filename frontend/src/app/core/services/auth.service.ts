@@ -20,6 +20,12 @@ interface AuthResponse {
   user: RawUser;
 }
 
+export interface ProfilePayload {
+  full_name?: string;
+  current_password?: string;
+  new_password?: string;
+}
+
 export interface RegisterPayload {
   fullName: string;
   email: string;
@@ -80,6 +86,27 @@ export class AuthService {
     return this.http
       .post<AuthResponse>(`${API_URL}/auth/reset-password`, { token, password })
       .pipe(map((res) => this.open(res, false)));
+  }
+
+  updateProfile(payload: ProfilePayload): Observable<User> {
+    return this.http.put<{ user: RawUser }>(`${API_URL}/auth/me`, payload).pipe(
+      map((res) => {
+        const current = this.session();
+        const user = toUser(res.user);
+        if (current) {
+          const session: Session = { ...current, user };
+          try {
+            const store = localStorage.getItem(STORAGE_KEY) ? localStorage : sessionStorage;
+            store.setItem(STORAGE_KEY, JSON.stringify(session));
+          } catch {
+            return user;
+          } finally {
+            this.session.set(session);
+          }
+        }
+        return user;
+      }),
+    );
   }
 
   logout(): void {

@@ -1,0 +1,52 @@
+<app-site-header />
+
+<main class="pg-main wrap" aria-labelledby="notif-title">
+  <div class="top">
+    <div>
+      <p class="pg-eyebrow">Mon compte</p>
+      <h1 class="pg-title" id="notif-title">Notifications</h1>
+    </div>
+    @if (unread() > 0) {
+      <button type="button" class="pg-btn pg-btn--outline" (click)="markAll()">Tout marquer comme lu</button>
+    }
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Filtrer les notifications">
+    <button type="button" role="tab" [class.on]="!onlyUnread()" [attr.aria-selected]="!onlyUnread()" (click)="onlyUnread.set(false)">Toutes</button>
+    <button type="button" role="tab" [class.on]="onlyUnread()" [attr.aria-selected]="onlyUnread()" (click)="onlyUnread.set(true)">
+      Non lues
+      @if (unread() > 0) { <span class="badge">{{ unread() }}</span> }
+    </button>
+  </div>
+
+  @if (loading()) {
+    <p class="pg-state" role="status">Chargement…</p>
+  } @else if (error(); as e) {
+    <div class="pg-state" role="alert">
+      <p>{{ e }}</p>
+      <button type="button" class="pg-btn pg-btn--outline" (click)="load()">Réessayer</button>
+    </div>
+  } @else if (visible().length === 0) {
+    <p class="pg-state">{{ onlyUnread() ? 'Aucune notification non lue.' : 'Vous n’avez aucune notification pour l’instant.' }}</p>
+  } @else {
+    <ul class="list">
+      @for (n of visible(); track n.id) {
+        <li>
+          <button type="button" class="pg-card notif" [class.unread]="!n.is_read" (click)="open(n)">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="body">
+              <strong>{{ typeLabel(n.type) }}</strong>
+              <span>{{ n.content }}</span>
+              <span class="meta">
+                @if (n.report_reference) { #{{ n.report_reference }} · }{{ ago(n.created_at) }}
+                @if (!n.is_read) { <span class="sr-only">· non lue</span> }
+              </span>
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</main>
+
+<app-site-footer />

@@ -1,0 +1,54 @@
+<app-site-header />
+
+<main class="pg-main wrap" aria-labelledby="profil-title">
+  <p class="pg-eyebrow">Mon compte</p>
+  <h1 class="pg-title" id="profil-title">Mon profil</h1>
+
+  @if (auth.user(); as user) {
+    <div class="grid">
+      <section class="pg-card panel" aria-labelledby="info-title">
+        <h2 class="pg-h2" id="info-title">Informations</h2>
+        <dl class="facts">
+          <div><dt>E-mail</dt><dd>{{ user.email }}</dd></div>
+          <div><dt>Rôle</dt><dd>{{ roleLabel[user.role] }}</dd></div>
+        </dl>
+        <form [formGroup]="infoForm" (ngSubmit)="saveInfo()" novalidate>
+          <div class="field">
+            <label for="p-name">Nom complet</label>
+            <input id="p-name" type="text" autocomplete="name" formControlName="fullName" [attr.aria-invalid]="invalid('info', 'fullName') ? 'true' : null" />
+            @if (invalid('info', 'fullName')) { <p class="err">Saisissez votre nom (2 caractères minimum).</p> }
+          </div>
+          @if (infoError(); as e) { <p class="err" role="alert">{{ e }}</p> }
+          @if (infoMessage(); as m) { <p class="ok" role="status">{{ m }}</p> }
+          <button type="submit" class="pg-btn pg-btn--primary" [disabled]="infoBusy()">{{ infoBusy() ? 'Enregistrement…' : 'Enregistrer' }}</button>
+        </form>
+      </section>
+
+      <section class="pg-card panel" aria-labelledby="pw-title">
+        <h2 class="pg-h2" id="pw-title">Mot de passe</h2>
+        <form [formGroup]="pwForm" (ngSubmit)="savePassword()" novalidate>
+          <div class="field">
+            <label for="p-current">Mot de passe actuel</label>
+            <input id="p-current" type="password" autocomplete="current-password" formControlName="current" [attr.aria-invalid]="invalid('pw', 'current') ? 'true' : null" />
+          </div>
+          <div class="field">
+            <label for="p-next">Nouveau mot de passe</label>
+            <input id="p-next" type="password" autocomplete="new-password" formControlName="next" [attr.aria-invalid]="invalid('pw', 'next') ? 'true' : null" />
+            <app-password-strength [value]="pwForm.controls.next.value" />
+            @if (invalid('pw', 'next')) { <p class="err">8 caractères minimum, avec une majuscule et un chiffre.</p> }
+          </div>
+          <div class="field">
+            <label for="p-confirm">Confirmer le mot de passe</label>
+            <input id="p-confirm" type="password" autocomplete="new-password" formControlName="confirm" [attr.aria-invalid]="pwForm.hasError('mismatch') ? 'true' : null" />
+            @if (pwForm.hasError('mismatch') && pwForm.controls.confirm.touched) { <p class="err">Les deux mots de passe ne correspondent pas.</p> }
+          </div>
+          @if (pwError(); as e) { <p class="err" role="alert">{{ e }}</p> }
+          @if (pwMessage(); as m) { <p class="ok" role="status">{{ m }}</p> }
+          <button type="submit" class="pg-btn pg-btn--primary" [disabled]="pwBusy()">{{ pwBusy() ? 'Enregistrement…' : 'Changer le mot de passe' }}</button>
+        </form>
+      </section>
+    </div>
+  }
+</main>
+
+<app-site-footer />
