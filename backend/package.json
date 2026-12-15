@@ -6,8 +6,8 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon --legacy-watch src/index.js",
-    "test": "node --test \"tests/unit/*.test.js\" \"tests/api/*.test.js\"",
-    "test:e2e": "node --test \"tests/e2e/*.test.js\""
+    "test": "node --test tests/app.test.js",
+    "test:smoke": "node tests/smoke.js && node tests/smoke_workflow.js"
   },
   "dependencies": {
     "bcrypt": "^5.1.1",
