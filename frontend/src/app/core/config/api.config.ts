@@ -1,3 +1,5 @@
-export const API_URL = 'http://localhost:3000/api';
+import { environment } from '../../../environments/environment';
+
+export const API_URL = environment.apiUrl;
 
 export const API_ORIGIN = API_URL.replace(/\/api$/, '');
