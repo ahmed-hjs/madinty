@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { HomeComponent } from './features/home/home.component';
+import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
 
 export const routes: Routes = [
@@ -31,7 +32,14 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/signalement/signalement-detail.component').then((m) => m.SignalementDetailComponent),
   },
-  { path: 'citoyen', pathMatch: 'full', redirectTo: 'citoyen/mes-signalements' },
+  {
+    path: 'citoyen',
+    pathMatch: 'full',
+    title: 'Mon tableau de bord — MADINTY',
+    canActivate: [roleGuard('citizen')],
+    loadComponent: () =>
+      import('./features/citoyen/tableau-de-bord.component').then((m) => m.TableauDeBordComponent),
+  },
   {
     path: 'citoyen/nouveau',
     title: 'Nouveau signalement — MADINTY',
@@ -66,6 +74,19 @@ export const routes: Routes = [
     canActivate: [roleGuard('admin')],
     loadComponent: () =>
       import('./features/admin/admin.component').then((m) => m.AdminComponent),
+  },
+  {
+    path: 'notifications',
+    title: 'Notifications — MADINTY',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/compte/notifications.component').then((m) => m.NotificationsComponent),
+  },
+  {
+    path: 'profil',
+    title: 'Mon profil — MADINTY',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/compte/profil.component').then((m) => m.ProfilComponent),
   },
   { path: '**', redirectTo: '' },
 ];

@@ -1,0 +1,89 @@
+<app-site-header />
+
+<main class="pg-main wrap" aria-labelledby="dash-title">
+  <div class="top">
+    <div>
+      <p class="pg-eyebrow">Espace citoyen</p>
+      <h1 class="pg-title" id="dash-title">Bonjour {{ firstName() }}</h1>
+    </div>
+    <a class="pg-btn pg-btn--primary" routerLink="/citoyen/nouveau">+ Signaler un problème</a>
+  </div>
+
+  @if (loading()) {
+    <p class="pg-state" role="status">Chargement…</p>
+  } @else if (error(); as e) {
+    <div class="pg-state" role="alert">
+      <p>{{ e }}</p>
+      <button type="button" class="pg-btn pg-btn--outline" (click)="load()">Réessayer</button>
+    </div>
+  } @else {
+    <ul class="kpis" aria-label="Résumé de mes signalements">
+      @for (k of kpis(); track k.label) {
+        <li class="pg-card kpi"><strong>{{ k.value }}</strong><span>{{ k.label }}</span></li>
+      }
+    </ul>
+
+    @if (toConfirm().length) {
+      <section class="pg-card block confirm" aria-labelledby="confirm-title">
+        <h2 class="pg-h2" id="confirm-title">Le problème est-il bien réglé ?</h2>
+        <p class="meta">Sans réponse de votre part, la résolution est confirmée automatiquement à la fin du délai.</p>
+        <ul class="rows">
+          @for (m of toConfirm(); track m.id) {
+            <li>
+              <a [routerLink]="['/signalements', m.reference]" fragment="verification">
+                <strong>{{ m.title }}</strong>
+                <span class="meta">#{{ m.reference }} · {{ daysLeft(m) }} j restants</span>
+              </a>
+              <a class="pg-btn pg-btn--outline" [routerLink]="['/signalements', m.reference]" fragment="verification">Vérifier</a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <div class="grid">
+      <section class="pg-card block" aria-labelledby="recent-title">
+        <div class="head">
+          <h2 class="pg-h2" id="recent-title">Mes derniers signalements</h2>
+          <a routerLink="/citoyen/mes-signalements">Tout voir</a>
+        </div>
+        @if (recent().length === 0) {
+          <p class="meta">Vous n’avez encore rien signalé.</p>
+        }
+        <ul class="rows">
+          @for (m of recent(); track m.id) {
+            <li>
+              <a [routerLink]="['/signalements', m.reference]">
+                <strong>{{ m.title }}</strong>
+                <span class="meta">#{{ m.reference }} · {{ m.category_label }} · {{ ago(m.created_at) }}</span>
+              </a>
+              <span [class]="'pill-status st-' + statusId(m.status)">{{ label(m.status) }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <section class="pg-card block" aria-labelledby="notif-title">
+        <div class="head">
+          <h2 class="pg-h2" id="notif-title">Notifications</h2>
+          <a routerLink="/notifications">Tout voir</a>
+        </div>
+        @if (latestNotifs().length === 0) {
+          <p class="meta">Aucune notification.</p>
+        }
+        <ul class="rows">
+          @for (n of latestNotifs(); track n.id) {
+            <li [class.unread]="!n.is_read">
+              <span>
+                {{ n.content }}
+                <span class="meta">{{ ago(n.created_at) }}</span>
+              </span>
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+  }
+</main>
+
+<app-site-footer />

@@ -40,6 +40,7 @@
                 <span>{{ user.email }}</span>
               </div>
               @if (auth.user()?.role === 'citizen') {
+                <a role="menuitem" class="menu-link" routerLink="/citoyen">Mon tableau de bord</a>
                 <a role="menuitem" class="menu-link" routerLink="/citoyen/mes-signalements">Mes signalements</a>
               }
               @if (auth.user()?.role === 'team_lead') {
@@ -51,6 +52,8 @@
               @if (auth.user()?.role === 'admin') {
                 <a role="menuitem" class="menu-link" routerLink="/admin">Administration</a>
               }
+              <a role="menuitem" class="menu-link" routerLink="/notifications">Notifications</a>
+              <a role="menuitem" class="menu-link" routerLink="/profil">Mon profil</a>
               <button type="button" role="menuitem" class="logout" (click)="logout()">Se déconnecter</button>
             </div>
           }

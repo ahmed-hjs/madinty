@@ -136,6 +136,13 @@ async function run() {
         res = await request('GET', `/equipe/interventions/${IID}`, VOIRIE);
         console.log(`L'équipe de voirie accède à la mission (404 attendu) -> HTTP ${res.status}`);
 
+        step("Organisme ouvre le détail de l'intervention");
+        res = await request('GET', `/organisme/interventions/${IID}`, ORG);
+        if (res.status !== 200 || !res.data.report || !res.data.report.title) {
+            throw new Error(`Détail d'intervention incomplet : HTTP ${res.status}`);
+        }
+        console.log(`Détail -> HTTP ${res.status} · signalement lié : ${res.data.report.title} · équipe : ${res.data.team_name}`);
+
         step("Organisme valide -> Résolu");
         res = await request('POST', `/organisme/interventions/${IID}/validate`, ORG, { approve: true });
         console.log(`Validation organisme -> HTTP ${res.status}`);

@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { API_ORIGIN } from '../../core/config/api.config';
 import { apiErrorMessage } from '../../core/utils/errors';
 import {
   OrganizationContestation,
@@ -174,6 +175,10 @@ export class OrganismeComponent {
       next: (v) => this.selectedIntervention.set(v),
       error: (e: HttpErrorResponse) => this.actionError.set(apiErrorMessage(e)),
     });
+  }
+
+  protected imageUrl(path: string): string {
+    return path.startsWith('http') ? path : `${API_ORIGIN}${path}`;
   }
 
   protected closeIntervention(): void {

@@ -212,6 +212,22 @@
       <h3>Compte rendu</h3>
       <p>{{ i.work_report || 'Aucun compte rendu soumis.' }}</p>
       @if (i.instructions) { <p class="note"><b>Instructions :</b> {{ i.instructions }}</p> }
+      <h3>Photos avant / après</h3>
+      <div class="photos">
+        @for (image of i.images; track image.id) {
+          <figure>
+            <a [href]="imageUrl(image.url)" target="_blank" rel="noopener noreferrer"><img [src]="imageUrl(image.url)" [alt]="'Photo ' + (image.kind || 'intervention')" loading="lazy"></a>
+            <figcaption>{{ image.kind || 'Photo' }}</figcaption>
+          </figure>
+        }
+        @if (!i.images.length) { <span class="meta">Aucune photo jointe.</span> }
+      </div>
+      @if (i.history.length) {
+        <div class="history">
+          <h3>Historique</h3>
+          @for (h of i.history; track h.created_at) { <p><b>{{ h.new_status }}</b> · {{ ago(h.created_at) }}@if (h.comment) {<br><span>{{ h.comment }}</span>}</p> }
+        </div>
+      }
       @if (i.status === 'À valider') {
         <div class="action-box">
           <h3>Validation</h3>

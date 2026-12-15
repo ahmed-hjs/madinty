@@ -182,11 +182,25 @@ router.get('/interventions', [query('status').optional().isString(), query('team
 
 router.get('/interventions/:id', [idParam], validate, wrap(async (req, res) => {
   const iv = await getOrgIntervention(db, req.params.id, req.user.organization_id);
-  const [images, history] = await Promise.all([
+  const [report, team, images, history] = await Promise.all([
+    db.query(
+      `SELECT r.reference, r.title, r.address, r.description, c.label AS category_label
+         FROM "REPORTS" r JOIN "CATEGORIES" c ON c.id = r.category_id
+        WHERE r.id = $1`, [iv.report_id]),
+    db.query('SELECT name FROM "TEAMS" WHERE id = $1', [iv.team_id]),
     db.query(`SELECT id, context, kind FROM "REPORT_IMAGES" WHERE intervention_id = $1 ORDER BY id`, [iv.id]),
     db.query(`SELECT old_status, new_status, comment, created_at FROM "INTERVENTION_HISTORY" WHERE intervention_id = $1 ORDER BY created_at, id`, [iv.id]),
   ]);
-  res.json({ ...iv, images: images.rows.map((i) => ({ ...i, url: `/api/images/${i.id}` })), history: history.rows });
+  const rep = report.rows[0];
+  res.json({
+    ...iv,
+    report_reference: rep.reference,
+    title: rep.title,
+    team_name: team.rows[0]?.name ?? null,
+    report: { title: rep.title, address: rep.address, description: rep.description, category_label: rep.category_label },
+    images: images.rows.map((i) => ({ ...i, url: `/api/images/${i.id}` })),
+    history: history.rows,
+  });
 }));
 
 router.post(

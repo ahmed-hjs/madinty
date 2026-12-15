@@ -158,6 +158,52 @@
   }
 }
 
+.menu-link {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--text);
+  font: 600 14px/1 var(--font);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--glass-hover);
+  }
+}
+
+.bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--text);
+
+  &:hover {
+    background: var(--glass-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+.bell-badge {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ea4335;
+  color: #fff;
+  font: 700 11px/18px var(--font);
+  text-align: center;
+}
+
 .logout {
   width: 100%;
   padding: 10px 12px;

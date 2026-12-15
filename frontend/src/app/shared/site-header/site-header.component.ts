@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, HostListener, inject, signal } from
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthModalService } from '../../features/auth/auth-modal.service';
 import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
 
 @Component({
   selector: 'app-site-header',
@@ -14,7 +15,12 @@ import { AuthService } from '../../core/services/auth.service';
 export class SiteHeaderComponent {
   protected readonly auth = inject(AuthService);
   private readonly modal = inject(AuthModalService);
+  protected readonly notifications = inject(NotificationService);
   protected readonly profileOpen = signal(false);
+
+  constructor() {
+    if (this.auth.isAuthenticated()) this.notifications.refreshUnread();
+  }
 
   @HostListener('document:click')
   closeProfile(): void {
