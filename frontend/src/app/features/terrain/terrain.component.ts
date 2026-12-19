@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { API_ORIGIN } from '../../core/config/api.config';
 import { TeamIntervention, TeamInterventionDetail, TeamService } from '../../core/services/team.service';
 import { apiErrorMessage } from '../../core/utils/errors';
@@ -13,7 +14,7 @@ type Tab = 'a_faire' | 'en_cours' | 'terminees';
 @Component({
   selector: 'app-terrain',
   standalone: true,
-  imports: [DatePipe, FormsModule, SiteHeaderComponent, SiteFooterComponent],
+  imports: [DatePipe, FormsModule, RouterLink, SiteHeaderComponent, SiteFooterComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './terrain.component.html',
   styleUrl: './terrain.component.scss',
@@ -155,7 +156,11 @@ export class TerrainComponent {
   }
 
   protected photos(kind: 'Avant' | 'Après') {
-    return this.selected()?.images.filter((image) => image.kind === kind) || [];
+    return this.selected()?.images.filter((image) => image.context === 'Intervention' && image.kind === kind) || [];
+  }
+
+  protected reportPhotos() {
+    return this.selected()?.images.filter((image) => image.context === 'Signalement') || [];
   }
 
   protected imageUrl(path: string): string {

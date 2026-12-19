@@ -79,7 +79,17 @@
       <span [class]="'pill-status st-' + (mission.status === 'Terminée' ? 'resolu' : mission.status === 'À valider' ? 'urgent' : 'en_cours')">{{ mission.status }}</span>
       @if (mission.planned_date) { <p class="info"><b>Date prévue :</b> {{ mission.planned_date | date:'longDate' }}</p> }
       @if (mission.instructions) { <p class="info"><b>Consignes :</b> {{ mission.instructions }}</p> }
-      <a class="map-link" [href]="'https://www.openstreetmap.org/?mlat=' + mission.report.latitude + '&mlon=' + mission.report.longitude + '#map=18/' + mission.report.latitude + '/' + mission.report.longitude" target="_blank" rel="noopener noreferrer">Voir l’emplacement sur la carte ↗</a>
+      <a class="map-link" routerLink="/" [queryParams]="{ ref: mission.report.reference }">Voir l’emplacement sur la carte MADINTY</a>
+
+      <section class="photo-section">
+        <h3>Photos du signalement</h3>
+        <div class="photos">
+          @for (image of reportPhotos(); track image.id) {
+            <a [href]="imageUrl(image.url)" target="_blank" rel="noopener noreferrer"><img [src]="imageUrl(image.url)" alt="Photo envoyée par le citoyen"></a>
+          }
+          @if (!reportPhotos().length) { <span class="meta">Aucune photo jointe par le citoyen.</span> }
+        </div>
+      </section>
 
       <section class="photo-section">
         <h3>Photos avant intervention</h3>

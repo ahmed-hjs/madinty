@@ -35,7 +35,7 @@ export interface TeamInterventionDetail extends TeamIntervention {
     longitude: number | string;
     category_label: string;
   };
-  images: { id: number; kind: 'Avant' | 'Après' | null; url: string }[];
+  images: { id: number; context: 'Signalement' | 'Intervention'; kind: 'Avant' | 'Après' | null; url: string }[];
 }
 
 @Injectable({ providedIn: 'root' })

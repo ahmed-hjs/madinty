@@ -36,7 +36,10 @@ router.get('/interventions/:id', [idParam], validate, wrap(async (req, res) => {
     db.query(
       `SELECT r.id, r.reference, r.title, r.description, r.address, r.latitude, r.longitude, c.label AS category_label
          FROM "REPORTS" r JOIN "CATEGORIES" c ON c.id = r.category_id WHERE r.id = $1`, [iv.report_id]),
-    db.query(`SELECT id, kind FROM "REPORT_IMAGES" WHERE intervention_id = $1 ORDER BY id`, [iv.id]),
+    db.query(
+      `SELECT id, context, kind FROM "REPORT_IMAGES"
+        WHERE intervention_id = $1 OR (report_id = $2 AND context = 'Signalement' AND NOT is_hidden)
+        ORDER BY id`, [iv.id, iv.report_id]),
   ]);
   res.json({ ...iv, report: report.rows[0], images: images.rows.map((i) => ({ ...i, url: `/api/images/${i.id}` })) });
 }));

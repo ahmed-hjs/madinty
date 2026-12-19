@@ -14,7 +14,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import * as L from 'leaflet';
 
 import {
@@ -70,6 +71,7 @@ const PAD_BR: L.PointTuple = [310, 90];
 export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly reportService = inject(ReportService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly zone = inject(NgZone);
   private readonly authModal = inject(AuthModalService);
   protected readonly auth = inject(AuthService);
@@ -158,12 +160,19 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly heatLayer = L.layerGroup();
   private readonly pins = new Map<string, { marker: L.Marker; report: Report }>();
   private fitted = false;
+  // ?ref=MD-0022 : la carte s'ouvre centrée sur ce signalement (lien depuis l'espace terrain).
+  private focusRef: string | null = null;
   private redrawing = false;
   private tick?: ReturnType<typeof setInterval>;
   private darkQuery?: MediaQueryList;
   private readonly onSchemeChange = () => this.applyTiles();
 
   constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      this.focusRef = params.get('ref');
+      if (this.focusRef) this.focusPending();
+    });
+
     effect(() => {
       this.auth.user();
       untracked(() => this.loadReports());
@@ -174,6 +183,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
       if (!this.mapReady()) return;
       this.renderPins(list);
       this.renderHeat(list);
+      if (this.focusRef && untracked(() => this.focusPending())) return;
       if (!this.fitted && list.length) {
         this.fitted = true;
         this.fitToReports(list, false);
@@ -351,6 +361,15 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private patchReport(dbId: number, patch: Partial<Report>): void {
     this.reports.update((list) => list.map((x) => (x.dbId === dbId ? { ...x, ...patch } : x)));
+  }
+
+  private focusPending(): boolean {
+    const report = this.reports().find((r) => r.id === this.focusRef);
+    if (!report || !this.pins.has(report.id)) return false;
+    this.focusRef = null;
+    this.fitted = true;
+    this.selectFromList(report);
+    return true;
   }
 
   selectFromList(report: Report): void {
