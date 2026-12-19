@@ -9,6 +9,8 @@ router.get('/:id', optionalAuth, wrap(async (req, res) => {
   if (!/^\d+$/.test(req.params.id)) throw new HttpError(404, 'Image introuvable.');
   const { rows } = await db.query(
     `SELECT i.storage_path, i.mime_type, i.context, i.uploaded_by,
+            (i.is_hidden OR COALESCE(r1.is_hidden, r2.is_hidden, r3.is_hidden, FALSE)) AS hidden,
+            COALESCE(r1.user_id, r2.user_id, r3.user_id) AS report_author_id,
             COALESCE(c1.organization_id, c2.organization_id, c3.organization_id) AS organization_id
        FROM "REPORT_IMAGES" i
        LEFT JOIN "REPORTS" r1 ON r1.id = i.report_id
@@ -24,11 +26,15 @@ router.get('/:id', optionalAuth, wrap(async (req, res) => {
   );
   const img = rows[0];
   if (!img) throw new HttpError(404, 'Image introuvable.');
-  if (img.context === 'Contestation') {
+  // Photo de contestation, ou photo masquée (directement ou via son signalement) :
+  // réservée à l'administration, à l'organisme concerné, à la personne qui l'a envoyée et à l'auteur du dossier.
+  if (img.context === 'Contestation' || img.hidden) {
     const u = req.user;
     const allowed = u && (u.role === 'Administrateur' || u.id === img.uploaded_by ||
+      (img.hidden && u.id === img.report_author_id) ||
       (u.role === 'Organisme' && u.organization_id === img.organization_id));
     if (!allowed) throw new HttpError(404, 'Image introuvable.');
+    res.set('Cache-Control', 'private, no-store');
   }
   res.type(img.mime_type || 'image/jpeg');
   res.sendFile(path.resolve(UPLOAD_DIR, path.basename(img.storage_path)));

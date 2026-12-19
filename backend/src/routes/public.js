@@ -11,6 +11,8 @@ const STATS = `COUNT(*)::int AS total,
   AVG(EXTRACT(EPOCH FROM (r.resolved_at - r.created_at)) / 86400) FILTER (WHERE r.resolved_at IS NOT NULL) AS delai_moyen,
   PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (r.resolved_at - r.created_at)) / 86400)
     FILTER (WHERE r.resolved_at IS NOT NULL) AS delai_median`;
+// Statistiques publiques : ni rejetés, ni doublons regroupés, ni contenus masqués par la modération.
+const PUBLIC = `r.status <> 'Rejeté' AND r.duplicate_of_id IS NULL AND NOT r.is_hidden`;
 const r1 = (v) => (v === null || v === undefined ? null : Math.round(v * 10) / 10);
 const shape = (s) => ({
   signalements: s.total, resolus: s.resolus, en_attente: s.en_attente,
@@ -19,7 +21,7 @@ const shape = (s) => ({
 });
 
 router.get('/stats', wrap(async (_req, res) => {
-  const { rows } = await db.query(`SELECT ${STATS} FROM "REPORTS" r WHERE r.status <> 'Rejeté'`);
+  const { rows } = await db.query(`SELECT ${STATS} FROM "REPORTS" r WHERE ${PUBLIC}`);
   res.json({ ...shape(rows[0]), perimetre: 'Tous organismes, territoire pilote', note: 'Données agrégées, sans donnée personnelle.' });
 }));
 
@@ -37,13 +39,13 @@ router.get('/organizations/:slug', wrap(async (req, res) => {
   if (!org) throw new HttpError(404, 'Organisme introuvable.');
   const [domaines, stats, parCategorie, derniers] = await Promise.all([
     db.query('SELECT id, label FROM "CATEGORIES" WHERE organization_id = $1 AND is_active ORDER BY label', [org.id]),
-    db.query(`SELECT ${STATS} FROM "REPORTS" r JOIN "CATEGORIES" c ON c.id = r.category_id WHERE c.organization_id = $1 AND r.status <> 'Rejeté'`, [org.id]),
+    db.query(`SELECT ${STATS} FROM "REPORTS" r JOIN "CATEGORIES" c ON c.id = r.category_id WHERE c.organization_id = $1 AND ${PUBLIC}`, [org.id]),
     db.query(
       `SELECT c.label, COUNT(*)::int AS total FROM "REPORTS" r JOIN "CATEGORIES" c ON c.id = r.category_id
-        WHERE c.organization_id = $1 AND r.status <> 'Rejeté' AND r.created_at >= now() - interval '6 months' GROUP BY c.label ORDER BY total DESC`, [org.id]),
+        WHERE c.organization_id = $1 AND ${PUBLIC} AND r.created_at >= now() - interval '6 months' GROUP BY c.label ORDER BY total DESC`, [org.id]),
     db.query(
       `SELECT r.reference, r.title, r.status, r.resolved_at FROM "REPORTS" r JOIN "CATEGORIES" c ON c.id = r.category_id
-        WHERE c.organization_id = $1 AND r.status IN ('Résolu', 'Clos') ORDER BY r.resolved_at DESC NULLS LAST LIMIT 5`, [org.id]),
+        WHERE c.organization_id = $1 AND r.status IN ('Résolu', 'Clos') AND ${PUBLIC} ORDER BY r.resolved_at DESC NULLS LAST LIMIT 5`, [org.id]),
   ]);
   res.json({
     organisme: { id: org.id, name: org.name, slug: org.slug, type: org.type, description: org.description },
