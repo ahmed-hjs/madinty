@@ -18,12 +18,14 @@ router.get('/mine', ...citizen, [query('status').optional().isString()], validat
   if (req.query.status) { params.push(req.query.status); filter = 'AND r.status = $2::report_status_enum'; }
   const { rows } = await db.query(
     `SELECT r.id, r.reference, r.title, r.status, r.created_at, r.contest_deadline, r.resolution_round,
+            r.is_hidden, r.hidden_reason, p.reference AS merged_into_reference,
             c.label AS category_label, o.name AS organization_name,
             (SELECT COUNT(*)::int FROM "SUPPORTS" s WHERE s.report_id = r.id) AS supports_count,
             EXISTS (SELECT 1 FROM "CONTESTATIONS" k WHERE k.report_id = r.id AND k.resolution_round = r.resolution_round) AS contested
        FROM "REPORTS" r
        JOIN "CATEGORIES" c ON c.id = r.category_id
        JOIN "ORGANIZATIONS" o ON o.id = c.organization_id
+       LEFT JOIN "REPORTS" p ON p.id = r.duplicate_of_id
       WHERE r.user_id = $1 ${filter}
       ORDER BY r.created_at DESC`,
     params
@@ -35,7 +37,7 @@ router.get('/supported', ...citizen, wrap(async (req, res) => {
   const { rows } = await db.query(
     `SELECT r.id, r.reference, r.title, r.status, r.created_at, c.label AS category_label
        FROM "SUPPORTS" s JOIN "REPORTS" r ON r.id = s.report_id JOIN "CATEGORIES" c ON c.id = r.category_id
-      WHERE s.user_id = $1 ORDER BY s.created_at DESC`,
+      WHERE s.user_id = $1 AND NOT r.is_hidden ORDER BY s.created_at DESC`,
     [req.user.id]
   );
   res.json(rows);
@@ -64,6 +66,7 @@ router.get(
         CROSS JOIN LATERAL (SELECT ST_SetSRID(ST_MakePoint(r.longitude::float8, r.latitude::float8), 4326)::geography AS geog) pt
         WHERE r.category_id = $3::bigint
           AND r.status NOT IN ('Clos', 'Rejeté')
+          AND r.duplicate_of_id IS NULL AND NOT r.is_hidden
           AND r.created_at >= now() - interval '30 days'
           AND ST_DWithin(pt.geog, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $4::float8)
         ORDER BY distance_m
@@ -76,9 +79,14 @@ router.get(
 
 router.post('/:id/support', ...citizen, [idParam], validate, wrap(async (req, res) => {
   const count = await db.tx(async (client) => {
-    const { rows } = await client.query('SELECT id, reference, user_id, status FROM "REPORTS" WHERE id = $1', [req.params.id]);
+    const { rows } = await client.query(
+      `SELECT r.id, r.reference, r.user_id, r.status, r.is_hidden, p.reference AS merged_into_reference
+         FROM "REPORTS" r LEFT JOIN "REPORTS" p ON p.id = r.duplicate_of_id WHERE r.id = $1`, [req.params.id]);
     const report = rows[0];
-    if (!report || ['Rejeté', 'Clos'].includes(report.status)) throw new HttpError(404, 'Signalement introuvable.');
+    if (!report || report.is_hidden || ['Rejeté', 'Clos'].includes(report.status)) throw new HttpError(404, 'Signalement introuvable.');
+    if (report.merged_into_reference) {
+      throw new HttpError(409, `Ce signalement est regroupé avec ${report.merged_into_reference} : soutenez plutôt ce dossier.`);
+    }
     if (report.user_id === req.user.id) throw new HttpError(403, 'Vous ne pouvez pas soutenir votre propre signalement.');
     const ins = await client.query(
       'INSERT INTO "SUPPORTS" (report_id, user_id) VALUES ($1, $2) ON CONFLICT (report_id, user_id) DO NOTHING RETURNING id',

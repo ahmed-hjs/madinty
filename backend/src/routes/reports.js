@@ -40,7 +40,8 @@ router.get(
       const { category_id, status, from, to } = req.query;
       const limit = req.query.limit || 200;
       const offset = req.query.offset || 0;
-      const where = [`r.status <> 'Rejeté'`, 'r.duplicate_of_id IS NULL'];
+      // Carte publique : ni rejetés, ni doublons regroupés, ni contenus masqués par la modération.
+      const where = [`r.status <> 'Rejeté'`, 'r.duplicate_of_id IS NULL', 'NOT r.is_hidden'];
       const params = [req.user ? req.user.id : null];
       const add = (sql, value) => { params.push(value); where.push(sql.replace('?', `$${params.length}`)); };
 
@@ -77,11 +78,13 @@ router.get(
       const isRef = /^MD-/i.test(req.params.id);
       const { rows } = await db.query(
         `SELECT ${publicColumns('$2')}, r.description, r.user_id, r.contest_deadline, r.resolution_round,
-                r.rejection_reason, r.rejection_comment,
-                o.id AS organization_id, o.name AS organization_name
+                r.rejection_reason, r.rejection_comment, r.is_hidden, r.hidden_reason,
+                o.id AS organization_id, o.name AS organization_name,
+                p.reference AS merged_into_reference, p.title AS merged_into_title, p.status AS merged_into_status
            FROM "REPORTS" r
            JOIN "CATEGORIES" c ON c.id = r.category_id
            JOIN "ORGANIZATIONS" o ON o.id = c.organization_id
+           LEFT JOIN "REPORTS" p ON p.id = r.duplicate_of_id AND NOT p.is_hidden
           WHERE ${isRef ? 'r.reference = upper($1)' : 'r.id = $1::bigint'}`,
         [req.params.id, req.user ? req.user.id : null]
       );
@@ -89,19 +92,32 @@ router.get(
       if (!report) return res.status(404).json({ error: 'Signalement introuvable.' });
 
       const isAuthor = !!req.user && req.user.id === Number(report.user_id);
+      // Contenu masqué : visible seulement pour l'auteur, l'organisme concerné et l'administration (F-37).
+      const isStaff = !!req.user && (req.user.role === ROLES.ADMIN ||
+        (req.user.role === ROLES.ORGANISME && Number(req.user.organization_id) === Number(report.organization_id)));
+      const canSeeHidden = isAuthor || isStaff;
       if (report.status === 'Rejeté' && !isAuthor) {
+        return res.status(404).json({ error: 'Signalement introuvable.' });
+      }
+      if (report.is_hidden && !canSeeHidden) {
         return res.status(404).json({ error: 'Signalement introuvable.' });
       }
       delete report.user_id;
       report.is_author = isAuthor;
+      if (!report.is_hidden) delete report.hidden_reason;
+      report.merged_into = report.merged_into_reference
+        ? { reference: report.merged_into_reference, title: report.merged_into_title, status: report.merged_into_status }
+        : null;
+      delete report.merged_into_reference; delete report.merged_into_title; delete report.merged_into_status;
 
       if (!isAuthor) { delete report.rejection_reason; delete report.rejection_comment; }
 
       const imgs = await db.query(
-        `SELECT i.id, i.context, i.kind FROM "REPORT_IMAGES" i
-          WHERE i.report_id = $1 OR i.intervention_id IN (SELECT id FROM "INTERVENTIONS" WHERE report_id = $1)
+        `SELECT i.id, i.context, i.kind, i.is_hidden, i.hidden_reason FROM "REPORT_IMAGES" i
+          WHERE (i.report_id = $1 OR i.intervention_id IN (SELECT id FROM "INTERVENTIONS" WHERE report_id = $1))
+            AND ($2::boolean OR NOT i.is_hidden)
           ORDER BY i.id`,
-        [report.id]
+        [report.id, canSeeHidden]
       );
       report.images = imgs.rows.map((i) => ({ ...i, url: `/api/images/${i.id}` }));
 

@@ -30,6 +30,22 @@ async function changeInterventionStatus(client, intervention, newStatus, authorI
   );
 }
 
+// Entrée d'historique sans changement de statut (regroupement, annulation) : horodatée et associée à un acteur (RG-07).
+async function addHistory(client, report, authorId, comment) {
+  await client.query(
+    `INSERT INTO "REPORT_STATUS_HISTORY" (report_id, author_id, old_status, new_status, comment)
+     VALUES ($1, $2, $3, $3, $4)`,
+    [report.id, authorId, report.status, comment]
+  );
+}
+
+// Un doublon regroupé est figé : on agit sur le dossier principal (RG-17).
+async function assertNotMerged(client, report) {
+  if (!report.duplicate_of_id) return;
+  const { rows } = await client.query('SELECT reference FROM "REPORTS" WHERE id = $1', [report.duplicate_of_id]);
+  throw new HttpError(409, `Ce signalement est regroupé avec ${rows[0]?.reference ?? 'un autre dossier'} : agissez sur le dossier principal ou annulez le regroupement.`);
+}
+
 async function getOrgReport(client, reportId, organizationId, lock = false) {
   const { rows } = await client.query(
     `SELECT r.*, c.organization_id, c.label AS category_label
@@ -80,5 +96,5 @@ async function markResolved(client, report, authorId, comment) {
 
 module.exports = {
   changeReportStatus, changeInterventionStatus, getOrgReport, getOrgIntervention,
-  getTeamIntervention, contestDelayMinutes, markResolved,
+  getTeamIntervention, contestDelayMinutes, markResolved, addHistory, assertNotMerged,
 };
