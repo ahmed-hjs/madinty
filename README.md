@@ -27,23 +27,37 @@ Projet Web – Sup'Com, Groupe 4 (Haj Said Ahmed, Laouini Rawand), encadré par 
 
 | Espace | Fonctionnalités développées |
 |---|---|
-| **Public** | Accueil avec carte interactive (filtres, heatmap), fiche d'un signalement, organismes partenaires, « Comment ça marche », contact |
+| **Public** | Accueil avec carte interactive (filtres, vue de concentration), fiche d'un signalement, organismes partenaires, « Comment ça marche », contact. Les doublons regroupés et les contenus masqués n'apparaissent ni sur la carte ni dans les statistiques |
 | **Authentification** | Inscription citoyen, connexion, mot de passe oublié / réinitialisation (lien à usage unique), rôles |
-| **Citoyen** | Tableau de bord, nouveau signalement (photos, géolocalisation, détection de doublons), soutien d'un signalement, suivi (« Mes signalements »), confirmation ou contestation de la résolution |
-| **Organisme** | Tableau de bord, signalements reçus, acceptation / rejet motivé, priorité, affectation d’interventions, équipes, contestations, indicateurs |
+| **Citoyen** | Tableau de bord, nouveau signalement (photos, géolocalisation, détection de doublons), soutien d'un signalement, suivi (« Mes signalements », avec lien vers le dossier principal si le signalement a été regroupé), confirmation ou contestation de la résolution |
+| **Organisme** | Tableau de bord, signalements reçus, acceptation / rejet motivé, priorité, **regroupement des doublons** (« Regrouper » / « Ce n’est pas un doublon », annulation), affectation d’interventions, contestations, **page Équipes** (charge, missions, création / modification), **page Indicateurs** (filtres période / catégorie / zone / statut, carte de concentration), lien vers la page publique |
 | **Terrain** | Missions affectées, démarrage, avancement, compte rendu, photos avant / après, soumission à validation |
 | **Compte (tous les rôles)** | Notifications (cloche avec compteur de non lues, rappel « Le problème est-il bien réglé ? »), profil (nom, changement de mot de passe) |
-| **Administration** | Tableau de bord, utilisateurs et rôles, organismes, catégories, paramètres (délai de contestation), contestations escaladées, journaux d'audit |
+| **Administration** | Tableau de bord, utilisateurs et rôles, **organismes (création, modification, suppression contrôlée)**, catégories, **modération** des signalements et photos (masquer / rétablir avec motif), paramètres (délai de contestation), contestations escaladées, journaux d'audit |
 
-> **Avancement du frontend :** les espaces **Public**, **Citoyen**, **Organisme**, **Terrain** et **Administration** sont disponibles. L’administration des organismes reste consultative ; leur création/modification n’est pas proposée par l’API actuelle.
+### Pages et routes principales
+
+| Page (frontend) | Rôle | API utilisée |
+|---|---|---|
+| `/organisme` (`?tab=reports`, `interventions`, `contests`) | Organisme | `GET /api/organisme/reports` (`merged=only` pour les doublons regroupés), `GET /api/organisme/reports/:id` (`possible_duplicates`, `merged_into`, `merged_reports`), `POST …/reports/:id/merge` `{ target_id, comment? }`, `POST …/reports/:id/unmerge`, `POST …/reports/:id/not-duplicate` `{ other_id }` |
+| `/organisme/equipes` | Organisme | `GET/POST /api/organisme/teams`, `PATCH/DELETE /api/organisme/teams/:id`, `GET /api/organisme/team-leads`, `GET /api/organisme/interventions?team_id=` |
+| `/organisme/indicateurs` | Organisme | `GET /api/organisme/indicators?months=` ou `from=&to=`, `category_id=`, `status=`, `zone=` |
+| `/admin` › Organismes & équipes | Administrateur | `GET/POST /api/admin/organizations`, `PATCH/DELETE /api/admin/organizations/:id` |
+| `/admin` › Modération | Administrateur | `GET /api/admin/moderation?visibility=all\|visible\|hidden&type=all\|reports\|images&limit=&offset=`, `POST /api/admin/moderation/reports/:id` et `…/images/:id` `{ action: 'hide'\|'restore', reason }` |
+
+Règles appliquées :
+- **Regroupement (RG-16, RG-17)** : toujours décidé par un humain. Le doublon garde son statut d'origine et c'est `duplicate_of_id` qui le marque comme regroupé. Il est exclu de la carte, des listes de travail, des indicateurs et des statistiques. Ses soutiens et son auteur rejoignent le dossier principal, et ce transfert reste acquis en cas d'annulation.
+- **Modération (F-37, §11)** : un contenu masqué disparaît de toutes les vues publiques (carte, fiche, statistiques, `GET /api/images/:id`). Il reste visible pour son auteur, l'organisme concerné et l'administration. L'auteur est notifié et l'action est inscrite au journal d'audit.
+- **Organismes** : le slug est généré depuis le nom (minuscules, sans accents) et régénéré si le nom change. La suppression est refusée (409) tant qu'il reste des catégories, des comptes, des équipes ou des interventions ; aucune cascade n'a lieu.
 
 ## Choix techniques
 
 | Couche | Technologie | Pourquoi |
 |---|---|---|
-| Frontend | Angular + TypeScript, Leaflet / OpenStreetMap | Structure imposée adaptée à plusieurs espaces par rôle, routes protégées, carte gratuite sans clé d'API |
+| Frontend | Angular 22 (composants standalone, signals) + TypeScript, Leaflet / OpenStreetMap | Structure imposée adaptée à plusieurs espaces par rôle, routes protégées, carte gratuite sans clé d'API |
+| Graphiques et concentration | Barres en CSS, cercles Leaflet proportionnels | Aucune dépendance (ni Chart.js ni leaflet.heat), thèmes clair et sombre natifs, texte accessible : voir [`docs/choix-techniques.md`](docs/choix-techniques.md) |
 | Backend | Node.js + Express (API REST) | Un seul langage du navigateur au serveur, léger, simple à maintenir |
-| Base de données | PostgreSQL + PostGIS | Données très relationnelles, PostGIS pour la détection de doublons par proximité |
+| Base de données | PostgreSQL 16 + PostGIS | Données très relationnelles, PostGIS pour la détection de doublons par proximité et le rattachement des signalements aux zones d'analyse |
 | Environnement | Docker Compose | Même environnement pour toute l'équipe, une seule commande pour tout lancer |
 
 Sécurité : mots de passe hachés (bcrypt), JWT, contrôle d'accès par rôle, validation côté serveur, limitation de débit, `helmet`, vérification du type réel des fichiers envoyés.
@@ -75,6 +89,7 @@ madinty/
 ├── docker-compose.yml          Orchestration des 3 services
 ├── .env.example                Modèle des variables d'environnement
 ├── README.md
+├── docs/choix-techniques.md    Justification des barres CSS et des cercles Leaflet
 │
 ├── frontend/                   Application Angular
 │   ├── Dockerfile · nginx.conf
@@ -107,7 +122,8 @@ madinty/
 │   ├── tests/                  Tests automatisés (Node.js)
 │   │   ├── app.test.js         API testée en mémoire
 │   │   ├── smoke.js            Scénario réel de bout en bout
-│   │   └── smoke_workflow.js   Parcours complet d'un signalement
+│   │   ├── smoke_workflow.js   Parcours complet d'un signalement
+│   │   └── smoke_gaps.js       Doublons, modération, organismes, équipes, indicateurs
 │   ├── uploads/                Photos envoyées (non versionnées)
 │   └── src/
 │       ├── index.js            Point d'entrée
@@ -119,7 +135,7 @@ madinty/
 │
 └── db/init/                    Scripts SQL exécutés dans l'ordre au premier démarrage
     ├── 01-extensions.sql       Activation de PostGIS
-    ├── 02-schema.sql           Schéma relationnel (16 tables)
+    ├── 02-schema.sql           Schéma relationnel (18 tables, dont ZONES et DUPLICATE_DISMISSALS)
     └── 03-seed-data.sql        Jeu de données de démonstration
 ```
 
@@ -205,6 +221,14 @@ Autres comptes du jeu de données (même mot de passe `Test1234!`) ; chacun est 
 | Organisme (Municipalité) | `contact.citoyen@commune-tunis.gov.tn` |
 | Responsable d'équipe | `s.benamor@commune-tunis.gov.tn` |
 
+Autres citoyens : `youssef.ayari@example.com` et `ines.mansour@example.com`. Responsables d’équipe : `r.jaziri@commune-tunis.gov.tn` (Municipalité) et `m.gharbi@sonede.com.tn` (SONEDE). Organisme SONEDE : `support@sonede.com.tn`.
+
+Le jeu de données contient aussi :
+- des **doublons à examiner** : MD-0017 / MD-0001, MD-0018 / MD-0009 et MD-0019 / MD-0003 ;
+- un **doublon déjà regroupé** : MD-0020 avec MD-0006 ;
+- un **contenu masqué** par la modération : MD-0021 (plaque d’immatriculation) ;
+- quatre **zones d’analyse** : Centre-ville, Lafayette – Belvédère, El Khadra, Ennasr.
+
 Vous pouvez aussi créer un compte citoyen depuis le bouton **S'inscrire**.
 
 ## Tests
@@ -223,6 +247,11 @@ npm run test:smoke    # scénarios de bout en bout, application lancée
 | `tests/app.test.js` | Tests de l'API : routes inconnues (404), routes protégées (401), JSON invalide (400), inscription refusée (mot de passe faible, consentement manquant), en-têtes de sécurité, CORS | Aucun : la base de données n'est pas nécessaire |
 | `tests/smoke.js` | Scénario réel : santé de l'API, catégories, connexion, signalements | Application lancée avec `docker compose up` |
 | `tests/smoke_workflow.js` | Parcours complet : signalement, acceptation, intervention, détail côté organisme, validation, confirmation | Application lancée avec `docker compose up` |
+| `tests/smoke_gaps.js` | Assertions : regroupement accepté puis refusé (cible close, autre organisme, chaîne) et annulé, « pas un doublon », masquer et rétablir (absent de `/api/public/*`), CRUD organisme avec suppression refusée (409), filtres des indicateurs, équipe avec responsable d’un autre organisme (refusée) | Application lancée, base réinitialisée |
+
+`tests/app.test.js` couvre aussi, sans base de données, les fonctions pures : génération des slugs, formule de charge des équipes et période des indicateurs.
+
+> La connexion est limitée à 30 tentatives par fenêtre. Si `test:smoke` est relancé plusieurs fois de suite, redémarrez le backend (`docker compose restart backend`) pour remettre le compteur à zéro.
 
 Avec Docker (sans rien installer) :
 
@@ -240,6 +269,6 @@ docker compose exec backend npm run test:smoke
 |---|---|
 | `JWT_SECRET manquant dans .env` | Vérifiez que `.env` existe (`cp .env.example .env`) et que `JWT_SECRET` est renseigné |
 | Port déjà utilisé (3000, 4200, 5432) | Arrêtez le programme qui l'utilise ou changez le port dans `docker-compose.yml` |
-| La base ne contient pas les données de démonstration | Réinitialisez-la : `docker compose down -v && docker compose up --build` |
+| La base ne contient pas les données de démonstration, ou le schéma a changé (nouvelles tables, colonnes) | `db/init` n'est exécuté qu'au **premier** démarrage : réinitialisez la base avec `docker compose down -v && docker compose up --build` (les données locales sont effacées) |
 | `unknown flag: --build` | Utilisez `docker-compose` (avec un tiret) ou mettez Docker à jour |
 | Installation npm très lente | Augmentez la mémoire allouée à Docker Desktop |
