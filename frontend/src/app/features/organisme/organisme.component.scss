@@ -1,11 +1,7 @@
+@use '../../shared/styles/ui';
 :host { display: block; }
 .organisme { max-width: 1120px; }
 .top { display: flex; align-items: flex-end; justify-content: space-between; }
-.tabs { display: flex; gap: 8px; margin: 22px 0 16px; overflow-x: auto;
-  button { min-height: 44px; padding: 0 18px; border: 0.5px solid var(--glass-border); border-radius: 999px; background: var(--glass-control); color: var(--text); font: 600 14px/1 var(--font); white-space: nowrap; cursor: pointer;
-    &.on { border-color: var(--blue); background: var(--tint-blue-bg); color: var(--link); }
-  }
-}
 .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
 .kpi { display: flex; flex-direction: column; min-height: 112px; justify-content: center; text-align: center;
   strong { font-size: 28px; } span { color: var(--muted); font-size: 13px; }
@@ -58,4 +54,17 @@
 @media (max-width: 600px) {
   .kpis { grid-template-columns: repeat(2, 1fr); } .item, .contest { align-items: stretch; flex-direction: column; } .contest { grid-template-columns: 1fr; } .contest-actions { min-width: 0; }
   .action-box { grid-template-columns: 1fr; } .filters { flex-direction: column; } .drawer { width: 100%; } .bar-row { grid-template-columns: 60px 1fr; b { display: none; } }
+}
+
+.dup-box { margin-top: 18px; padding: 16px; border: 1px solid var(--st-recu-fg); border-radius: 12px; background: var(--st-recu-bg);
+  h3 { margin: 0 0 8px; } ul { display: grid; gap: 10px; margin: 0 0 8px; padding: 0; list-style: none; }
+  li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  li .meta { display: block; } &.merged { border-color: var(--blue); background: var(--tint-blue-bg); }
+  .link { border: 0; background: none; color: var(--link); font: inherit; text-align: left; cursor: pointer; text-decoration: underline; }
+}
+.dup-actions { display: flex; flex-wrap: wrap; gap: 8px; .pg-btn { height: 38px; padding: 0 14px; font-size: 13px; } .reject { padding: 0 14px; } }
+.flag-box { padding: 10px 12px; border-radius: 10px; background: var(--st-urgent-bg); color: var(--st-urgent-fg); }
+.choice { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px;
+  legend { padding: 0 4px; font-weight: 700; } label { flex-direction: row !important; align-items: flex-start; font-weight: 400 !important; }
+  input { width: auto !important; min-height: 0 !important; margin-top: 3px; }
 }

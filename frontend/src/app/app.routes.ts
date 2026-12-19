@@ -56,10 +56,23 @@ export const routes: Routes = [
   },
   {
     path: 'organisme',
+    pathMatch: 'full',
     title: 'Espace organisme — MADINTY',
     canActivate: [roleGuard('organization')],
     loadComponent: () =>
       import('./features/organisme/organisme.component').then((m) => m.OrganismeComponent),
+  },
+  {
+    path: 'organisme/equipes',
+    title: 'Équipes — MADINTY',
+    canActivate: [roleGuard('organization')],
+    loadComponent: () => import('./features/organisme/equipes.component').then((m) => m.EquipesComponent),
+  },
+  {
+    path: 'organisme/indicateurs',
+    title: 'Indicateurs — MADINTY',
+    canActivate: [roleGuard('organization')],
+    loadComponent: () => import('./features/organisme/indicateurs.component').then((m) => m.IndicateursComponent),
   },
   {
     path: 'terrain',

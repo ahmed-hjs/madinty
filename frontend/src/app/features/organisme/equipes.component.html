@@ -1,0 +1,127 @@
+<app-site-header />
+
+<main class="pg-main equipes">
+  <div class="top">
+    <div>
+      <p class="pg-eyebrow">Espace organisme</p>
+      <h1 class="pg-title">Équipes</h1>
+    </div>
+    <button type="button" class="pg-btn pg-btn--primary" (click)="openCreate()">+ Nouvelle équipe</button>
+  </div>
+
+  <app-org-nav active="teams" />
+
+  @if (notice(); as n) { <p class="notice" role="status">{{ n }}</p> }
+
+  @if (loading()) {
+    <p class="pg-state" role="status">Chargement des équipes…</p>
+  } @else if (error(); as e) {
+    <div class="pg-state" role="alert">
+      <p>{{ e }}</p>
+      <button type="button" class="pg-btn pg-btn--outline" (click)="load()">Réessayer</button>
+    </div>
+  } @else if (!teams().length) {
+    <div class="pg-state">
+      <p>Aucune équipe pour le moment. Créez une équipe pour pouvoir affecter des interventions.</p>
+      <button type="button" class="pg-btn pg-btn--primary" (click)="openCreate()">+ Nouvelle équipe</button>
+    </div>
+  } @else {
+    <ul class="team-grid">
+      @for (t of teams(); track t.id) {
+        <li class="pg-card team" [class.on]="selected()?.id === t.id">
+          <h2>{{ t.name }}</h2>
+          <p class="meta">{{ t.domain || 'Domaine non précisé' }}</p>
+          <p>Responsable : <b>{{ t.lead_name || 'non désigné' }}</b> · {{ t.members_count }} membre{{ t.members_count > 1 ? 's' : '' }}</p>
+          <p class="counts">{{ t.en_cours }} en cours · {{ t.a_faire }} à faire @if (t.a_valider) { · {{ t.a_valider }} à valider }</p>
+          <div class="charge" [attr.data-level]="loadLevel(t.charge)">
+            <div class="charge-head">
+              <span>Charge {{ t.charge === null ? '—' : t.charge + ' %' }}</span>
+              <span class="tip">
+                <button type="button" class="tip-btn" [attr.aria-describedby]="'formula-' + t.id" aria-label="Mode de calcul de la charge">i</button>
+                <span class="tip-text" role="tooltip" [id]="'formula-' + t.id">{{ t.charge_formula }}. Au-delà de 100 %, l’équipe est en surcharge.</span>
+              </span>
+            </div>
+            <div class="charge-track" aria-hidden="true"><i [style.width.%]="t.charge === null ? 0 : (t.charge > 100 ? 100 : t.charge)"></i></div>
+          </div>
+          <div class="actions">
+            <button type="button" class="pg-btn pg-btn--outline" [attr.aria-expanded]="selected()?.id === t.id" aria-controls="missions" (click)="showMissions(t)">Voir les missions</button>
+            <button type="button" class="pg-btn pg-btn--outline" (click)="openEdit(t)">Modifier</button>
+          </div>
+        </li>
+      }
+    </ul>
+
+    @if (selected(); as team) {
+      <section class="pg-card missions" id="missions" tabindex="-1" aria-labelledby="missions-title">
+        <h2 class="pg-h2" id="missions-title">Missions de l’équipe {{ team.name }}</h2>
+        @if (missionsError(); as e) {
+          <p class="pg-alert" role="alert">{{ e }}</p>
+        } @else if (missions() === null) {
+          <p class="pg-state" role="status">Chargement des missions…</p>
+        } @else if (!missions()!.length) {
+          <p class="pg-state">Aucune mission affectée à cette équipe.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <caption class="visually-hidden">Missions de l’équipe {{ team.name }}</caption>
+              <thead><tr><th scope="col">Référence</th><th scope="col">Signalement</th><th scope="col">Statut</th><th scope="col">Échéance</th></tr></thead>
+              <tbody>
+                @for (m of missions(); track m.id) {
+                  <tr>
+                    <td><b>{{ m.reference }}</b></td>
+                    <td>{{ m.title }} <span class="meta">#{{ m.report_reference }}</span></td>
+                    <td><span [class]="'pill-status st-' + statusId(m.status)">{{ m.status }}</span></td>
+                    <td>{{ m.planned_date ? (m.planned_date | date: 'dd/MM/yyyy') : '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+</main>
+
+@if (draft(); as d) {
+  <div class="pg-backdrop" (click)="closeDraft()">
+    <section class="pg-dialog" role="dialog" aria-modal="true" aria-labelledby="team-form-title" appDialog (dismiss)="closeDraft()" (click)="$event.stopPropagation()">
+      <button type="button" class="pg-dialog-close" (click)="closeDraft()" aria-label="Fermer">×</button>
+      <p class="pg-eyebrow">Équipes</p>
+      <h2 id="team-form-title">{{ d.id ? 'Modifier l’équipe' : 'Nouvelle équipe' }}</h2>
+      @if (formError(); as e) { <p class="pg-alert" role="alert">{{ e }}</p> }
+      <form class="pg-form" (ngSubmit)="save()">
+        <label>Nom de l’équipe
+          <input name="team_name" required minlength="2" maxlength="255" [ngModel]="d.name" (ngModelChange)="patchDraft({ name: $event })">
+        </label>
+        <label>Domaine d’intervention
+          <input name="team_domain" maxlength="255" placeholder="ex. Voirie · Trottoirs" [ngModel]="d.domain" (ngModelChange)="patchDraft({ domain: $event })">
+        </label>
+        <label>Responsable d’équipe
+          <select name="team_lead" [ngModel]="d.lead_id" (ngModelChange)="patchDraft({ lead_id: $event })">
+            <option [ngValue]="null">Aucun responsable</option>
+            @for (l of leads(); track l.id) { <option [ngValue]="l.id">{{ l.full_name }}</option> }
+          </select>
+        </label>
+        <label>Nombre de membres
+          <input name="team_members" type="number" min="0" max="500" step="1" required [ngModel]="d.members_count" (ngModelChange)="patchDraft({ members_count: $event })">
+        </label>
+        <p class="meta">Seuls les comptes « Responsable d’équipe » actifs de votre organisme peuvent être désignés.</p>
+        <div class="pg-form-actions">
+          @if (d.id) {
+            @if (!confirmDelete()) {
+              <button type="button" class="pg-btn pg-danger" (click)="confirmDelete.set(true)">Supprimer</button>
+            } @else {
+              <button type="button" class="pg-btn pg-danger" [disabled]="busy()" (click)="remove()">Confirmer la suppression</button>
+            }
+          }
+          <button type="button" class="pg-btn pg-btn--outline" (click)="closeDraft()">Annuler</button>
+          <button type="submit" class="pg-btn pg-btn--primary" [disabled]="busy()">Enregistrer</button>
+        </div>
+        @if (confirmDelete()) { <p class="meta" role="status">La suppression est refusée tant qu’une intervention de l’équipe n’est pas terminée.</p> }
+      </form>
+    </section>
+  </div>
+}
+
+<app-site-footer />

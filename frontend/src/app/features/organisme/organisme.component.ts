@@ -1,7 +1,10 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { map } from 'rxjs';
 import { API_ORIGIN } from '../../core/config/api.config';
 import { apiErrorMessage } from '../../core/utils/errors';
 import {
@@ -16,15 +19,30 @@ import {
   OrganizationIndicators,
 } from '../../core/services/organization.service';
 import { toStatusId, timeAgo } from '../../core/models/report.model';
+import { PossibleDuplicate } from '../../core/models/organisme.model';
+import { DialogDirective } from '../../shared/dialog/dialog.directive';
+import { SecureSrcDirective } from '../../shared/secure-image/secure-src.directive';
 import { SiteFooterComponent } from '../../shared/site-footer/site-footer.component';
 import { SiteHeaderComponent } from '../../shared/site-header/site-header.component';
+import { OrgNavComponent } from './org-nav.component';
 
 type Tab = 'dashboard' | 'reports' | 'interventions' | 'contests';
+const TABS: Tab[] = ['dashboard', 'reports', 'interventions', 'contests'];
+const MERGED_FILTER = '__merged';
+const EARLY_STATUSES = ['Soumis', 'En vérification', 'Accepté'];
+
+interface MergeDraft {
+  current: OrganizationReportDetail;
+  candidate: PossibleDuplicate;
+  /** Identifiant du dossier principal choisi. */
+  targetId: number;
+  comment: string;
+}
 
 @Component({
   selector: 'app-organisme',
   standalone: true,
-  imports: [FormsModule, DatePipe, SiteHeaderComponent, SiteFooterComponent],
+  imports: [FormsModule, DatePipe, SiteHeaderComponent, SiteFooterComponent, OrgNavComponent, DialogDirective, SecureSrcDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './organisme.component.html',
   styleUrl: './organisme.component.scss',
@@ -32,7 +50,13 @@ type Tab = 'dashboard' | 'reports' | 'interventions' | 'contests';
 export class OrganismeComponent {
   private readonly api = inject(OrganizationService);
 
-  protected readonly tab = signal<Tab>('dashboard');
+  /** L'onglet suit l'URL (?tab=…) pour que le menu partagé et le bouton Retour fonctionnent. */
+  protected readonly tab = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(map((p) => (TABS.includes(p.get('tab') as Tab) ? (p.get('tab') as Tab) : 'dashboard'))),
+    { initialValue: 'dashboard' as Tab },
+  );
+  protected readonly mergeDraft = signal<MergeDraft | null>(null);
+  protected readonly mergedFilter = MERGED_FILTER;
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
@@ -63,11 +87,10 @@ export class OrganismeComponent {
 
   constructor() {
     this.load();
-  }
-
-  protected setTab(tab: Tab): void {
-    this.tab.set(tab);
-    this.actionError.set(null);
+    effect(() => {
+      this.tab();
+      untracked(() => this.actionError.set(null));
+    });
   }
 
   protected load(): void {
@@ -83,17 +106,18 @@ export class OrganismeComponent {
     this.api.teams().subscribe({ next: (v) => (this.teams.set(v), done()), error: fail });
     this.api.interventions().subscribe({ next: (v) => (this.interventions.set(v), done()), error: fail });
     this.api.contestations('a_examiner').subscribe({ next: (v) => (this.contests.set(v), done()), error: fail });
-    this.api.indicators(6).subscribe({ next: (v) => (this.indicators.set(v), done()), error: fail });
+    this.api.indicators({ months: 6 }).subscribe({ next: (v) => (this.indicators.set(v), done()), error: fail });
   }
 
   protected reloadReports(): void {
-    this.api.reports(this.statusFilter || undefined, this.search || undefined).subscribe({
+    const merged = this.statusFilter === MERGED_FILTER;
+    this.api.reports(merged ? undefined : this.statusFilter || undefined, this.search || undefined, merged ? 'only' : undefined).subscribe({
       next: (v) => (this.reportList.set(v), this.reports.set(v.items)),
       error: (e: HttpErrorResponse) => this.actionError.set(apiErrorMessage(e)),
     });
   }
 
-  protected openReport(report: OrganizationReport): void {
+  protected openReport(report: Pick<OrganizationReport, 'id'>): void {
     this.actionError.set(null);
     this.api.report(report.id).subscribe({
       next: (v) => {
@@ -108,6 +132,73 @@ export class OrganismeComponent {
 
   protected closeReport(): void {
     this.selectedReport.set(null);
+  }
+
+  /** Ouvre la confirmation de regroupement. Dossier principal proposé : celui déjà engagé, sinon le plus ancien. */
+  protected askMerge(candidate: PossibleDuplicate): void {
+    const current = this.selectedReport();
+    if (!current) return;
+    const currentLocked = !EARLY_STATUSES.includes(current.status) || current.merged_reports.length > 0;
+    const candidateLocked = !EARLY_STATUSES.includes(candidate.status);
+    const targetId = currentLocked
+      ? current.id
+      : candidateLocked || candidate.created_at <= current.created_at ? candidate.id : current.id;
+    this.actionError.set(null);
+    this.mergeDraft.set({ current, candidate, targetId, comment: '' });
+  }
+
+  protected setMergeTarget(targetId: number): void {
+    this.mergeDraft.update((d) => (d ? { ...d, targetId } : d));
+  }
+
+  protected setMergeComment(comment: string): void {
+    this.mergeDraft.update((d) => (d ? { ...d, comment } : d));
+  }
+
+  protected confirmMerge(): void {
+    const draft = this.mergeDraft();
+    if (!draft || this.busy()) return;
+    const dupId = draft.targetId === draft.current.id ? draft.candidate.id : draft.current.id;
+    this.busy.set(true);
+    this.actionError.set(null);
+    this.api.merge(dupId, draft.targetId, draft.comment.trim()).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.mergeDraft.set(null);
+        this.openReport({ id: draft.current.id });
+        this.reloadReports();
+      },
+      error: (e: HttpErrorResponse) => (this.actionError.set(apiErrorMessage(e)), this.busy.set(false)),
+    });
+  }
+
+  protected dismissDuplicate(candidate: PossibleDuplicate): void {
+    const current = this.selectedReport();
+    if (!current || this.busy()) return;
+    this.busy.set(true);
+    this.actionError.set(null);
+    this.api.notDuplicate(current.id, candidate.id).subscribe({
+      next: () => {
+        this.selectedReport.update((r) => (r ? { ...r, possible_duplicates: r.possible_duplicates.filter((d) => d.id !== candidate.id) } : r));
+        this.busy.set(false);
+      },
+      error: (e: HttpErrorResponse) => (this.actionError.set(apiErrorMessage(e)), this.busy.set(false)),
+    });
+  }
+
+  protected unmerge(): void {
+    const current = this.selectedReport();
+    if (!current || this.busy()) return;
+    this.busy.set(true);
+    this.actionError.set(null);
+    this.api.unmerge(current.id).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.openReport({ id: current.id });
+        this.reloadReports();
+      },
+      error: (e: HttpErrorResponse) => (this.actionError.set(apiErrorMessage(e)), this.busy.set(false)),
+    });
   }
 
   protected decideReport(action: 'verify' | 'accept' | 'reject'): void {

@@ -8,12 +8,7 @@
     </div>
   </div>
 
-  <div class="tabs" role="tablist" aria-label="Sections de l’espace organisme">
-    <button type="button" [class.on]="tab() === 'dashboard'" [attr.aria-selected]="tab() === 'dashboard'" (click)="setTab('dashboard')">Tableau de bord</button>
-    <button type="button" [class.on]="tab() === 'reports'" [attr.aria-selected]="tab() === 'reports'" (click)="setTab('reports')">Signalements</button>
-    <button type="button" [class.on]="tab() === 'interventions'" [attr.aria-selected]="tab() === 'interventions'" (click)="setTab('interventions')">Interventions</button>
-    <button type="button" [class.on]="tab() === 'contests'" [attr.aria-selected]="tab() === 'contests'" (click)="setTab('contests')">Contestations</button>
-  </div>
+  <app-org-nav [active]="tab()" />
 
   @if (actionError(); as e) { <p class="err" role="alert">{{ e }}</p> }
 
@@ -64,6 +59,7 @@
           <option value="">Tous les statuts</option>
           <option>Soumis</option><option>En vérification</option><option>Accepté</option><option>Affecté</option>
           <option>En cours</option><option>Résolu</option><option>Clos</option><option>Rejeté</option>
+          <option [value]="mergedFilter">Regroupés (doublons){{ reportList()?.merged_count ? ' · ' + reportList()!.merged_count : '' }}</option>
         </select>
       </section>
       @if (reports().length === 0) {
@@ -76,9 +72,11 @@
               <strong>{{ r.title }}</strong>
               <span class="meta">#{{ r.reference }} · {{ r.category_label }} · {{ ago(r.created_at) }}</span>
               <span class="meta">♥ {{ r.supports_count }} soutiens</span>
+              @if (r.merged_into_reference) { <span class="meta">Regroupé avec {{ r.merged_into_reference }}</span> }
             </button>
             <div class="side">
               <span [class]="'pill-status st-' + statusId(r.status)">{{ r.status }}</span>
+              @if (r.is_hidden) { <span class="pg-flag">Masqué</span> }
               @if (r.priority) { <span class="priority">{{ r.priority }}</span> }
             </div>
           </li>
@@ -144,18 +142,75 @@
 
 @if (selectedReport(); as r) {
   <div class="backdrop" (click)="closeReport()">
-    <section class="drawer" role="dialog" aria-modal="true" aria-label="Détail du signalement" (click)="$event.stopPropagation()">
+    <section class="drawer" role="dialog" aria-modal="true" aria-labelledby="report-title" appDialog (dismiss)="mergeDraft() ? mergeDraft.set(null) : closeReport()" (click)="$event.stopPropagation()">
       <button type="button" class="close" (click)="closeReport()" aria-label="Fermer">×</button>
       <p class="pg-eyebrow">#{{ r.reference }}</p>
-      <h2>{{ r.title }}</h2>
+      <h2 id="report-title">{{ r.title }}</h2>
       <p class="meta">{{ r.category_label }} · {{ r.address || 'Adresse non renseignée' }}</p>
       <p>{{ r.description }}</p>
       <span [class]="'pill-status st-' + statusId(r.status)">{{ r.status }}</span>
-      @if (r.possible_duplicates.length) {
-        <p class="note"><b>Doubles possibles :</b> @for (d of r.possible_duplicates; track d.id) { {{ d.reference }} ({{ d.distance_m }} m)@if (!$last) {, } }</p>
+      @if (r.is_hidden) {
+        <p class="flag-box" role="note"><b>Masqué par la modération</b> · {{ r.hidden_reason }}<br><span class="meta">Invisible du public ; vous, l’auteur et l’administration le voyez encore.</span></p>
+      }
+      @if (r.images.length) {
+        <div class="photos">
+          @for (image of r.images; track image.id) {
+            <figure>
+              @if (image.is_hidden) {
+                <img [appSecureSrc]="image.url" alt="Photo masquée par la modération" loading="lazy">
+                <figcaption>Masquée : {{ image.hidden_reason }}</figcaption>
+              } @else {
+                <a [href]="imageUrl(image.url)" target="_blank" rel="noopener noreferrer"><img [src]="imageUrl(image.url)" alt="Photo du signalement" loading="lazy"></a>
+              }
+            </figure>
+          }
+        </div>
       }
 
-      @if (r.status === 'Soumis' || r.status === 'En vérification') {
+      @if (r.merged_into; as m) {
+        <div class="dup-box merged" role="note">
+          <h3>Regroupé avec {{ m.reference }}</h3>
+          <p class="meta">{{ m.title }} · {{ m.status }}. Ce dossier est figé : les décisions se prennent sur le dossier principal.</p>
+          <div class="dup-actions">
+            <button type="button" class="pg-btn pg-btn--outline" (click)="openReport(m)">Ouvrir {{ m.reference }}</button>
+            <button type="button" class="reject" [disabled]="busy()" (click)="unmerge()">Annuler le regroupement</button>
+          </div>
+        </div>
+      }
+
+      @if (r.possible_duplicates.length) {
+        <section class="dup-box" aria-labelledby="dup-title">
+          <h3 id="dup-title">Doublon possible</h3>
+          <ul>
+            @for (d of r.possible_duplicates; track d.id) {
+              <li>
+                <div>
+                  <b>{{ d.reference }}</b> · {{ d.title }}
+                  <span class="meta">À {{ d.distance_m }} m · {{ d.status }} · {{ ago(d.created_at) }}</span>
+                </div>
+                <div class="dup-actions">
+                  <button type="button" class="pg-btn pg-btn--primary" [disabled]="busy()" (click)="askMerge(d)">Regrouper</button>
+                  <button type="button" class="pg-btn pg-btn--outline" [disabled]="busy()" (click)="dismissDuplicate(d)">Ce n’est pas un doublon</button>
+                </div>
+              </li>
+            }
+          </ul>
+          <p class="meta">Même catégorie, moins de 100 m, déposés à moins de 30 jours d’écart. Le regroupement est toujours une décision humaine (RG-17).</p>
+        </section>
+      }
+
+      @if (r.merged_reports.length) {
+        <section class="dup-box" aria-labelledby="merged-title">
+          <h3 id="merged-title">Signalements regroupés avec ce dossier ({{ r.merged_reports.length }})</h3>
+          <ul>
+            @for (m of r.merged_reports; track m.id) {
+              <li><button type="button" class="link" (click)="openReport(m)">{{ m.reference }} · {{ m.title }}</button><span class="meta">{{ m.status }}</span></li>
+            }
+          </ul>
+        </section>
+      }
+
+      @if (!r.merged_into && (r.status === 'Soumis' || r.status === 'En vérification')) {
         <div class="action-box">
           <h3>Décision</h3>
           <textarea [(ngModel)]="decisionComment" rows="3" placeholder="Commentaire pour le citoyen"></textarea>
@@ -168,7 +223,7 @@
         </div>
       }
 
-      @if (r.status !== 'Clos' && r.status !== 'Rejeté') {
+      @if (!r.merged_into && r.status !== 'Clos' && r.status !== 'Rejeté') {
         <div class="action-box">
           <h3>Priorité</h3>
           <select [(ngModel)]="priority" aria-label="Priorité">
@@ -179,7 +234,7 @@
         </div>
       }
 
-      @if (r.status === 'Accepté') {
+      @if (!r.merged_into && r.status === 'Accepté') {
         <div class="action-box">
           <h3>Affecter une équipe</h3>
           <select [(ngModel)]="assignTeamId" aria-label="Équipe">
@@ -203,7 +258,7 @@
 
 @if (selectedIntervention(); as i) {
   <div class="backdrop" (click)="closeIntervention()">
-    <section class="drawer" role="dialog" aria-modal="true" aria-label="Détail de l’intervention" (click)="$event.stopPropagation()">
+    <section class="drawer" role="dialog" aria-modal="true" aria-label="Détail de l’intervention" appDialog (dismiss)="closeIntervention()" (click)="$event.stopPropagation()">
       <button type="button" class="close" (click)="closeIntervention()" aria-label="Fermer">×</button>
       <p class="pg-eyebrow">{{ i.reference }}</p>
       <h2>{{ i.report.title }}</h2>
@@ -236,6 +291,33 @@
           <button type="button" class="reject" [disabled]="busy()" (click)="validateIntervention(false)">Renvoyer à l’équipe</button>
         </div>
       }
+    </section>
+  </div>
+}
+
+@if (mergeDraft(); as m) {
+  <div class="pg-backdrop" (click)="mergeDraft.set(null)">
+    <section class="pg-dialog" role="dialog" aria-modal="true" aria-labelledby="merge-title" appDialog (dismiss)="mergeDraft.set(null)" (click)="$event.stopPropagation()">
+      <button type="button" class="pg-dialog-close" (click)="mergeDraft.set(null)" aria-label="Fermer">×</button>
+      <p class="pg-eyebrow">Doublon possible</p>
+      <h2 id="merge-title">Regrouper {{ m.current.reference }} et {{ m.candidate.reference }} ?</h2>
+      <p class="meta">Le doublon disparaît de la carte et des statistiques ; ses soutiens et son auteur rejoignent le dossier principal, et l’auteur est prévenu. Vous pourrez annuler le regroupement.</p>
+      @if (actionError(); as e) { <p class="pg-alert" role="alert">{{ e }}</p> }
+      <form class="pg-form" (ngSubmit)="confirmMerge()">
+        <fieldset class="choice">
+          <legend>Dossier principal (conservé)</legend>
+          <label><input type="radio" name="merge_target" [checked]="m.targetId === m.current.id" (change)="setMergeTarget(m.current.id)"> {{ m.current.reference }} · {{ m.current.title }} ({{ m.current.status }})</label>
+          <label><input type="radio" name="merge_target" [checked]="m.targetId === m.candidate.id" (change)="setMergeTarget(m.candidate.id)"> {{ m.candidate.reference }} · {{ m.candidate.title }} ({{ m.candidate.status }})</label>
+        </fieldset>
+        <label>Commentaire (facultatif)
+          <textarea name="merge_comment" rows="2" maxlength="500" [ngModel]="m.comment" (ngModelChange)="setMergeComment($event)"></textarea>
+        </label>
+        <p class="pg-note">Le regroupement est toujours une décision humaine (RG-17) : vérifiez qu’il s’agit bien du même problème.</p>
+        <div class="pg-form-actions">
+          <button type="button" class="pg-btn pg-btn--outline" (click)="mergeDraft.set(null)">Annuler</button>
+          <button type="submit" class="pg-btn pg-btn--primary" [disabled]="busy()">Confirmer le regroupement</button>
+        </div>
+      </form>
     </section>
   </div>
 }

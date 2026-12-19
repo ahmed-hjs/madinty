@@ -1,0 +1,145 @@
+<app-site-header />
+
+<main class="pg-main indicateurs">
+  <p class="pg-eyebrow">Espace organisme</p>
+  <h1 class="pg-title">Indicateurs</h1>
+  @if (data(); as d) {
+    <p class="scope">Périmètre : <b>{{ d.perimetre }}</b> · période : <b>{{ d.periode }}</b> · {{ filterSummary() }}</p>
+  }
+
+  <app-org-nav active="indicators" />
+
+  <form class="pg-card filters" (ngSubmit)="apply()" aria-label="Filtres des indicateurs">
+    <label>Période
+      <select name="period" [ngModel]="periodChoice" (ngModelChange)="onPeriodChange($event)">
+        @for (m of monthChoices; track m) { <option [ngValue]="m">{{ m === 1 ? 'Dernier mois' : m + ' derniers mois' }}</option> }
+        <option ngValue="custom">Dates personnalisées…</option>
+      </select>
+    </label>
+    @if (periodChoice === 'custom') {
+      <label>Du<input type="date" name="from" required [(ngModel)]="from"></label>
+      <label>Au<input type="date" name="to" required [(ngModel)]="to"></label>
+      <button type="submit" class="pg-btn pg-btn--outline" [disabled]="!from || !to">Appliquer</button>
+    }
+    <label>Catégorie
+      <select name="category" [ngModel]="filters().category_id ?? null" (ngModelChange)="apply({ category_id: $event })">
+        <option [ngValue]="null">Toutes</option>
+        @for (c of data()?.categories ?? []; track c.id) { <option [ngValue]="c.id">{{ c.label }}</option> }
+      </select>
+    </label>
+    <label>Zone
+      <select name="zone" [ngModel]="filters().zone ?? null" (ngModelChange)="apply({ zone: $event })">
+        <option [ngValue]="null">Toutes</option>
+        @for (z of data()?.zones ?? []; track z.id) { <option [ngValue]="z.id">{{ z.name }}</option> }
+      </select>
+    </label>
+    <label>Statut
+      <select name="status" [ngModel]="filters().status ?? null" (ngModelChange)="apply({ status: $event })">
+        <option [ngValue]="null">Tous</option>
+        @for (s of statuses; track s) { <option [ngValue]="s">{{ s }}</option> }
+      </select>
+    </label>
+    <button type="button" class="reset" (click)="reset()">Réinitialiser</button>
+  </form>
+
+  @if (loading() && !data()) {
+    <p class="pg-state" role="status">Chargement des indicateurs…</p>
+  } @else if (error(); as e) {
+    <div class="pg-state" role="alert">
+      <p>{{ e }}</p>
+      <button type="button" class="pg-btn pg-btn--outline" (click)="load()">Réessayer</button>
+    </div>
+  } @else if (data(); as d) {
+    @if (loading()) { <p class="updating" role="status">Mise à jour…</p> }
+
+    <section class="kpis" aria-label="Indicateurs clés">
+      <article class="pg-card kpi"><strong>{{ d.taux_resolution }} %</strong><span>Taux de résolution</span><small>{{ d.resolus }} résolus sur {{ d.total }}</small></article>
+      <article class="pg-card kpi"><strong>{{ d.delai_moyen_jours ?? '—' }} j</strong><span>Délai moyen de traitement</span><small>médian : {{ d.delai_median_jours ?? '—' }} j</small></article>
+      <article class="pg-card kpi"><strong>{{ d.en_attente }}</strong><span>Dossiers en attente</span><small>dont {{ d.a_examiner }} à examiner</small></article>
+      <article class="pg-card kpi"><strong>{{ d.contestations }}</strong><span>Contestations</span><small>{{ d.taux_contestation }} % des résolutions</small></article>
+    </section>
+
+    @if (!d.total) {
+      <p class="pg-state">Aucun signalement ne correspond à ces filtres sur la période. Élargissez la période ou retirez un filtre.</p>
+    } @else {
+      <div class="grid">
+        <section class="pg-card">
+          <h2 class="pg-h2">Signalements et résolutions par mois</h2>
+          <p class="pg-legend" aria-hidden="true"><span>Reçus</span><span class="alt">Résolus</span></p>
+          <ul class="pg-bars" aria-hidden="true">
+            @for (m of d.par_mois; track m.mois) {
+              <li class="pg-bar">
+                <span>{{ monthLabel(m.mois) }}</span>
+                <span class="pg-bar-track"><i [style.width.%]="pct(m.recus, monthMax())"></i><i class="alt" [style.width.%]="pct(m.resolus, monthMax())"></i></span>
+                <b>{{ m.recus }} / {{ m.resolus }}</b>
+              </li>
+            }
+          </ul>
+          <table class="visually-hidden">
+            <caption>Signalements reçus et résolus par mois, {{ d.periode }}</caption>
+            <thead><tr><th scope="col">Mois</th><th scope="col">Reçus</th><th scope="col">Résolus</th></tr></thead>
+            <tbody>@for (m of d.par_mois; track m.mois) { <tr><th scope="row">{{ monthLabel(m.mois) }}</th><td>{{ m.recus }}</td><td>{{ m.resolus }}</td></tr> }</tbody>
+          </table>
+        </section>
+
+        <section class="pg-card">
+          <h2 class="pg-h2">Délai moyen par catégorie</h2>
+          <ul class="pg-bars" aria-hidden="true">
+            @for (c of d.par_categorie; track c.category_id) {
+              <li class="pg-bar">
+                <span>{{ c.label }}</span>
+                <span class="pg-bar-track"><i [style.width.%]="pct(c.delai_moyen_jours, delayMax())"></i></span>
+                <b>{{ c.delai_moyen_jours === null ? '—' : c.delai_moyen_jours + ' j' }}</b>
+              </li>
+            }
+          </ul>
+          <table class="visually-hidden">
+            <caption>Délai moyen de traitement par catégorie, en jours</caption>
+            <thead><tr><th scope="col">Catégorie</th><th scope="col">Signalements</th><th scope="col">Résolus</th><th scope="col">Délai moyen (jours)</th></tr></thead>
+            <tbody>@for (c of d.par_categorie; track c.category_id) { <tr><th scope="row">{{ c.label }}</th><td>{{ c.total }}</td><td>{{ c.resolus }}</td><td>{{ c.delai_moyen_jours ?? 'non disponible' }}</td></tr> }</tbody>
+          </table>
+          <p class="meta">« — » : aucun dossier résolu dans cette catégorie sur la période.</p>
+        </section>
+      </div>
+
+      <section class="pg-card geo">
+        <h2 class="pg-h2">Répartition géographique</h2>
+        <div class="geo-grid">
+          <div>
+            <div #mapEl class="map" role="img" [attr.aria-label]="'Carte de concentration des signalements, ' + d.periode + ' ; détail par zone dans le tableau voisin.'"></div>
+            <p class="meta">Cercles proportionnels au nombre de signalements, regroupés par cellules d’environ 500 m (aucune donnée personnelle).</p>
+          </div>
+          <div>
+            <h3>Par zone</h3>
+            <ul class="pg-bars" aria-hidden="true">
+              @for (z of d.par_zone; track z.name) {
+                <li class="pg-bar">
+                  <span>{{ z.name }}</span>
+                  <span class="pg-bar-track"><i [style.width.%]="pct(z.total, zoneMax())"></i></span>
+                  <b>{{ z.total }}</b>
+                </li>
+              }
+            </ul>
+            <table class="visually-hidden">
+              <caption>Signalements par zone, {{ d.periode }}</caption>
+              <thead><tr><th scope="col">Zone</th><th scope="col">Signalements</th><th scope="col">Résolus</th><th scope="col">En attente</th></tr></thead>
+              <tbody>@for (z of d.par_zone; track z.name) { <tr><th scope="row">{{ z.name }}</th><td>{{ z.total }}</td><td>{{ z.resolus }}</td><td>{{ z.en_attente }}</td></tr> }</tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    }
+
+    <aside class="pg-note lecture" aria-labelledby="lecture-title">
+      <h2 id="lecture-title">Lecture des indicateurs</h2>
+      <ul>
+        <li>La période et le périmètre sont toujours affichés en tête de page : {{ d.perimetre }}, {{ d.periode }}.</li>
+        <li>Le délai dépend de la nature des interventions : une fuite ne se traite pas comme un trottoir à refaire.</li>
+        <li>Aucun classement entre organismes n’est proposé.</li>
+        <li>Les doublons regroupés sont exclus ; seuls des agrégats sont affichés, sans donnée personnelle.</li>
+      </ul>
+    </aside>
+  }
+</main>
+
+<app-site-footer />

@@ -1,0 +1,32 @@
+@use '../../shared/styles/ui';
+:host { display: block; }
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.notice { color: var(--st-resolu-fg); font-weight: 600; }
+.meta { color: var(--muted); font-size: 13px; }
+.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.team { display: flex; flex-direction: column; gap: 6px;
+  &.on { outline: 2px solid var(--blue); }
+  h2 { margin: 0; font-size: 18px; } p { margin: 0; font-size: 14px; }
+  .counts { color: var(--muted); }
+}
+.charge { margin-top: 6px;
+  .charge-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; }
+  .charge-track { height: 8px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: var(--neutral); }
+  i { display: block; height: 100%; border-radius: inherit; background: var(--st-resolu-fg); }
+  &[data-level='mid'] i { background: var(--st-recu-fg); }
+  &[data-level='high'] i { background: var(--st-urgent-fg); }
+}
+.tip { position: relative;
+  .tip-btn { width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 50%; background: var(--card); color: var(--link); font: 700 12px/1 var(--font); cursor: help; }
+  .tip-text { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; display: none; width: 240px; padding: 8px 10px; border-radius: 8px;
+    background: var(--text); color: var(--page); font-size: 12px; font-weight: 400; line-height: 1.4; }
+  &:hover .tip-text, &:focus-within .tip-text { display: block; }
+}
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; .pg-btn { height: 40px; padding: 0 16px; font-size: 14px; } }
+.missions { margin-top: 20px; &:focus { outline: none; } }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left;
+  th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { color: var(--muted); font-size: 12px; } td .meta { display: block; }
+}
+@media (max-width: 600px) { .team-grid { grid-template-columns: 1fr; } .top .pg-btn { width: 100%; } }
