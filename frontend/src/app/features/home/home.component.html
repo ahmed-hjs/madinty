@@ -17,6 +17,12 @@
         <a routerLink="/comment-ca-marche">Comment ça marche</a>
       }
       <a routerLink="/contact">Contact</a>
+      @switch (auth.user()?.role) {
+        @case ('citizen') { <a routerLink="/citoyen">Mon espace</a> }
+        @case ('organization') { <a routerLink="/organisme">Mon organisme</a> }
+        @case ('team_lead') { <a routerLink="/terrain">Mes missions</a> }
+        @case ('admin') { <a routerLink="/admin">Administration</a> }
+      }
     </nav>
 
     <div class="actions">
