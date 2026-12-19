@@ -13,7 +13,9 @@
     <nav class="nav" aria-label="Navigation principale">
       <a routerLink="/" class="active" aria-current="page">Carte</a>
       <a routerLink="/organismes">Organismes</a>
-      <a routerLink="/comment-ca-marche">Comment ça marche</a>
+      @if (!auth.isStaff()) {
+        <a routerLink="/comment-ca-marche">Comment ça marche</a>
+      }
       <a routerLink="/contact">Contact</a>
     </nav>
 
@@ -91,10 +93,12 @@
       />
     </label>
 
-    <button type="button" class="btn btn-cta" (click)="report()">
-      <app-icon name="plus" [size]="18" [stroke]="2.2" />
-      Signaler un problème
-    </button>
+    @if (!auth.isStaff()) {
+      <button type="button" class="btn btn-cta" (click)="report()">
+        <app-icon name="plus" [size]="18" [stroke]="2.2" />
+        Signaler un problème
+      </button>
+    }
 
     <div class="stats" role="group" aria-label="Chiffres publics agrégés">
       <div class="stat">

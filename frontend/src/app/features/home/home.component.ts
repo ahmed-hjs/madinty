@@ -493,13 +493,15 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     foot.append(link);
     root.append(foot);
 
-    const done = r.supportedByMe;
-    const label = done ? '✓ Soutenu' : r.isMine ? 'Votre signalement' : '♥ Soutenir';
-    const support = el('button', `fiche-support${done ? ' is-done' : ''}`, label) as HTMLButtonElement;
-    support.type = 'button';
-    support.disabled = done || r.isMine;
-    support.addEventListener('click', () => this.zone.run(() => this.support(r, support)));
-    root.append(support);
+    if (!this.auth.isStaff()) {
+      const done = r.supportedByMe;
+      const label = done ? '✓ Soutenu' : r.isMine ? 'Votre signalement' : '♥ Soutenir';
+      const support = el('button', `fiche-support${done ? ' is-done' : ''}`, label) as HTMLButtonElement;
+      support.type = 'button';
+      support.disabled = done || r.isMine;
+      support.addEventListener('click', () => this.zone.run(() => this.support(r, support)));
+      root.append(support);
+    }
 
     return root;
   }

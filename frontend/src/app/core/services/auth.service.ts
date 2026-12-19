@@ -60,6 +60,10 @@ export class AuthService {
   readonly user = computed(() => this.session()?.user ?? null);
   readonly token = computed(() => this.session()?.token ?? null);
   readonly isAuthenticated = computed(() => this.session() !== null);
+  readonly isStaff = computed(() => {
+    const role = this.user()?.role;
+    return !!role && role !== 'citizen';
+  });
 
   login(email: string, password: string, remember: boolean): Observable<User> {
     return this.http

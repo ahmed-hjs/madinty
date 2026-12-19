@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { AuthModalService } from '../../features/auth/auth-modal.service';
+import { AuthService } from '../../core/services/auth.service';
 import { apiErrorMessage } from '../../core/utils/errors';
 import { ReportService } from '../../core/services/report.service';
 import { IconComponent } from '../icon/icon.component';
@@ -15,11 +16,13 @@ import { IconComponent } from '../icon/icon.component';
       type="button"
       class="sb"
       [class.done]="supported()"
-      [disabled]="busy() || supported() || mine()"
-      [attr.aria-pressed]="supported()"
+      [disabled]="busy() || supported() || mine() || auth.isStaff()"
+      [attr.aria-pressed]="auth.isStaff() ? null : supported()"
       (click)="click()"
     >
-      @if (supported()) {
+      @if (auth.isStaff()) {
+        <app-icon name="heart" [size]="15" /> {{ count() }} {{ count() > 1 ? 'soutiens' : 'soutien' }}
+      } @else if (supported()) {
         <app-icon name="check" [size]="15" [stroke]="2.4" /> Soutenu · {{ count() }}
       } @else if (mine()) {
         <app-icon name="heart" [size]="15" /> Votre signalement · {{ count() }}
@@ -71,6 +74,7 @@ import { IconComponent } from '../icon/icon.component';
 export class SupportButtonComponent {
   private readonly api = inject(ReportService);
   private readonly modal = inject(AuthModalService);
+  protected readonly auth = inject(AuthService);
 
   readonly reportId = input.required<number>();
   readonly count = input(0);

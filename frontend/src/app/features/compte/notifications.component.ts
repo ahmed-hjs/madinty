@@ -12,6 +12,7 @@ const TYPE_LABEL: Record<string, string> = {
   affectation: 'Nouvelle mission',
   cloture: 'Dossier clos',
   contestation: 'Contestation',
+  nouveau_signalement: 'Nouveau signalement',
   rappel: 'Rappel',
   rejet: 'Signalement rejeté',
   renvoi: 'Mission renvoyée',
@@ -19,6 +20,7 @@ const TYPE_LABEL: Record<string, string> = {
   resolution: 'Résolution à confirmer',
   soutien: 'Nouveau soutien',
   statut: 'Changement de statut',
+  validation: 'Intervention à valider',
 };
 
 @Component({
@@ -80,10 +82,10 @@ export class NotificationsComponent {
       this.items.update((list) => list.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
     }
     const target = this.targetFor(n);
-    if (target) void this.router.navigate(target.path, target.fragment ? { fragment: target.fragment } : {});
+    if (target) void this.router.navigate(target.path, { fragment: target.fragment, queryParams: target.queryParams });
   }
 
-  private targetFor(n: AppNotification): { path: string[]; fragment?: string } | null {
+  private targetFor(n: AppNotification): { path: string[]; fragment?: string; queryParams?: Record<string, string | number> } | null {
     switch (this.auth.user()?.role) {
       case 'citizen':
         if (!n.report_reference) return null;
@@ -94,6 +96,11 @@ export class NotificationsComponent {
       case 'team_lead':
         return { path: ['/terrain'] };
       case 'organization':
+        if (n.type === 'contestation') return { path: ['/organisme'], queryParams: { tab: 'contests' } };
+        if (n.report_id && n.type === 'validation') {
+          return { path: ['/organisme'], queryParams: { tab: 'interventions', mission: n.report_id } };
+        }
+        if (n.report_id) return { path: ['/organisme'], queryParams: { tab: 'reports', report: n.report_id } };
         return { path: ['/organisme'] };
       case 'admin':
         return { path: ['/admin'] };

@@ -1,9 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { API_ORIGIN } from '../../core/config/api.config';
 import { apiErrorMessage } from '../../core/utils/errors';
@@ -48,10 +48,12 @@ interface MergeDraft {
 })
 export class OrganismeComponent {
   private readonly api = inject(OrganizationService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   // L'onglet suit l'URL (?tab=…) pour que le menu partagé et le bouton Retour fonctionnent.
   protected readonly tab = toSignal(
-    inject(ActivatedRoute).queryParamMap.pipe(map((p) => (TABS.includes(p.get('tab') as Tab) ? (p.get('tab') as Tab) : 'dashboard'))),
+    this.route.queryParamMap.pipe(map((p) => (TABS.includes(p.get('tab') as Tab) ? (p.get('tab') as Tab) : 'dashboard'))),
     { initialValue: 'dashboard' as Tab },
   );
   protected readonly mergeDraft = signal<MergeDraft | null>(null);
@@ -86,6 +88,7 @@ export class OrganismeComponent {
 
   constructor() {
     this.load();
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => this.openFromUrl(params));
     effect(() => {
       this.tab();
       untracked(() => this.actionError.set(null));
@@ -131,6 +134,29 @@ export class OrganismeComponent {
 
   protected closeReport(): void {
     this.selectedReport.set(null);
+    this.clearUrlParam('report');
+  }
+
+  // ?report=<id> ouvre un dossier, ?mission=<id du signalement> son intervention : liens des notifications.
+  private openFromUrl(params: ParamMap): void {
+    const reportId = Number(params.get('report'));
+    if (reportId > 0) this.openReport({ id: reportId });
+    const missionOf = Number(params.get('mission'));
+    if (missionOf > 0) {
+      this.api.interventions().subscribe({
+        next: (list) => {
+          const linked = list.filter((i) => i.report_id === missionOf);
+          const target = linked.find((i) => i.status === 'À valider') ?? linked[0];
+          if (target) this.openIntervention(target);
+        },
+        error: (e: HttpErrorResponse) => this.actionError.set(apiErrorMessage(e)),
+      });
+    }
+  }
+
+  private clearUrlParam(name: 'report' | 'mission'): void {
+    if (!this.route.snapshot.queryParamMap.has(name)) return;
+    void this.router.navigate([], { queryParams: { [name]: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   // Dossier principal proposé : celui déjà engagé, sinon le plus ancien.
@@ -273,6 +299,7 @@ export class OrganismeComponent {
 
   protected closeIntervention(): void {
     this.selectedIntervention.set(null);
+    this.clearUrlParam('mission');
   }
 
   protected validateIntervention(approve: boolean): void {

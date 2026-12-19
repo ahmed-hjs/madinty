@@ -10,7 +10,9 @@
   <nav class="nav" aria-label="Navigation principale">
     <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Carte</a>
     <a routerLink="/organismes" routerLinkActive="active">Organismes</a>
-    <a routerLink="/comment-ca-marche" routerLinkActive="active">Comment ça marche</a>
+    @if (!auth.isStaff()) {
+      <a routerLink="/comment-ca-marche" routerLinkActive="active">Comment ça marche</a>
+    }
     <a routerLink="/contact" routerLinkActive="active">Contact</a>
     @if (auth.user()?.role === 'citizen') {
       <a routerLink="/citoyen" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Mon espace</a>
