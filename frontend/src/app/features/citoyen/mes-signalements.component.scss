@@ -60,3 +60,6 @@
 
 .pg-state { padding: 32px 0; color: var(--muted); display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .err { color: var(--st-urgent-fg); font-weight: 600; }
+
+.hidden-flag { padding: 3px 9px; border-radius: 999px; background: var(--st-urgent-bg); color: var(--st-urgent-fg); font-size: 12px; font-weight: 700; }
+.merged-link { color: var(--link); font-size: 13px; font-weight: 600; }

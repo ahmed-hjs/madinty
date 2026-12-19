@@ -25,11 +25,12 @@ import { buildPinIcon } from '../../shared/map/map-pin';
 import { SiteFooterComponent } from '../../shared/site-footer/site-footer.component';
 import { SiteHeaderComponent } from '../../shared/site-header/site-header.component';
 import { SupportButtonComponent } from '../../shared/support-button/support-button.component';
+import { SecureSrcDirective } from '../../shared/secure-image/secure-src.directive';
 
 @Component({
   selector: 'app-signalement-detail',
   standalone: true,
-  imports: [RouterLink, IconComponent, SiteHeaderComponent, SiteFooterComponent, SupportButtonComponent],
+  imports: [RouterLink, IconComponent, SiteHeaderComponent, SiteFooterComponent, SupportButtonComponent, SecureSrcDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './signalement-detail.component.html',
   styleUrl: './signalement-detail.component.scss',

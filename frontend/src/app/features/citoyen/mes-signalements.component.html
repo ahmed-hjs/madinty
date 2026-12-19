@@ -59,6 +59,10 @@
           </a>
           <div class="side">
             <span [class]="'pill-status st-' + statusId(m.status)">{{ label(m.status) }}</span>
+            @if (m.is_hidden) { <span class="hidden-flag" [title]="m.hidden_reason || ''">Masqué par la modération</span> }
+            @if (m.merged_into_reference) {
+              <a class="merged-link" [routerLink]="['/signalements', m.merged_into_reference]">Regroupé avec {{ m.merged_into_reference }} →</a>
+            }
             @if (toConfirm(m)) {
               <button type="button" class="ok" [disabled]="busyId() === m.id" (click)="confirm(m)">
                 {{ busyId() === m.id ? 'Envoi…' : '✓ C’est réglé' }}

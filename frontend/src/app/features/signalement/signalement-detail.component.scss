@@ -36,3 +36,6 @@
 textarea { width: 100%; margin-top: 6px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--glass-control); color: var(--text); font: 400 15px/1.4 var(--font); box-sizing: border-box; resize: vertical; &:focus-visible { outline: 2px solid var(--focus); } }
 .file { cursor: pointer; }
 .pg-state { padding: 32px 0; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+
+.merged { margin-bottom: 16px; border-left: 4px solid var(--blue); a { color: var(--link); font-weight: 600; } }
+.warn + .grid, .merged + .grid { margin-top: 16px; }

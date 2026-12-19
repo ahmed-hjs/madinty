@@ -33,6 +33,20 @@
       </p>
     </header>
 
+    @if (d.merged_into; as m) {
+      <section class="pg-card block merged" role="note">
+        <h2 class="pg-h2">Signalement regroupé</h2>
+        <p>Ce signalement a été regroupé avec <a [routerLink]="['/signalements', m.reference]">{{ m.reference }} · {{ m.title }}</a> ({{ m.status }}), qui concerne le même problème. Suivez ce dossier pour connaître l’avancement.</p>
+      </section>
+    }
+    @if (d.is_hidden) {
+      <section class="pg-card block warn" role="note">
+        <h2 class="pg-h2">Masqué par la modération</h2>
+        <p><strong>Motif :</strong> {{ d.hidden_reason }}</p>
+        <p class="hint">Ce dossier n’est plus visible publiquement. Seuls son auteur, l’organisme concerné et l’administration peuvent le consulter.</p>
+      </section>
+    }
+
     <div class="grid">
       <div class="col">
         <section class="pg-card block">
@@ -41,7 +55,11 @@
           @if (photos().length) {
             <div class="gallery">
               @for (i of photos(); track i.id) {
-                <a [href]="src(i)" target="_blank" rel="noopener"><img [src]="src(i)" alt="Photo du signalement" loading="lazy" /></a>
+                @if (i.is_hidden) {
+                  <figure><img [appSecureSrc]="i.url" alt="Photo masquée par la modération" loading="lazy" /><figcaption>Masquée : {{ i.hidden_reason }}</figcaption></figure>
+                } @else {
+                  <a [href]="src(i)" target="_blank" rel="noopener"><img [src]="src(i)" alt="Photo du signalement" loading="lazy" /></a>
+                }
               }
             </div>
           }
@@ -68,8 +86,13 @@
               <div class="gallery">
                 @for (i of proofs(); track i.id) {
                   <figure>
-                    <a [href]="src(i)" target="_blank" rel="noopener"><img [src]="src(i)" [alt]="'Photo ' + (i.kind ?? '')" loading="lazy" /></a>
-                    @if (i.kind) { <figcaption>{{ i.kind }}</figcaption> }
+                    @if (i.is_hidden) {
+                      <img [appSecureSrc]="i.url" [alt]="'Photo ' + (i.kind ?? '') + ' masquée par la modération'" loading="lazy" />
+                      <figcaption>Masquée : {{ i.hidden_reason }}</figcaption>
+                    } @else {
+                      <a [href]="src(i)" target="_blank" rel="noopener"><img [src]="src(i)" [alt]="'Photo ' + (i.kind ?? '')" loading="lazy" /></a>
+                      @if (i.kind) { <figcaption>{{ i.kind }}</figcaption> }
+                    }
                   </figure>
                 }
               </div>
