@@ -3,7 +3,6 @@ const { HttpError } = require('./http');
 const MAX_DAYS = 3 * 366;
 const fmt = (d) => d.toISOString().slice(0, 10);
 
-// Période des indicateurs : soit `months` (N derniers mois, 6 par défaut), soit `from`/`to` (dates ISO).
 // `to` est inclusif : une date seule (AAAA-MM-JJ) couvre toute la journée.
 function resolvePeriod({ months, from, to } = {}, now = new Date()) {
   if (from || to) {

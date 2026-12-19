@@ -1,5 +1,4 @@
 @use '../../shared/styles/ui';
-// Styles partagés des sections « Organismes » et « Modération » de l'administration.
 :host { display: block; }
 .section { margin-top: 22px; }
 .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }

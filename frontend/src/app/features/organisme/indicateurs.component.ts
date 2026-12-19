@@ -27,7 +27,6 @@ const MONTH_CHOICES = [1, 3, 6, 12, 24];
 const TUNIS: [number, number] = [36.8065, 10.1815];
 const MONTH_LABEL = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: '2-digit' });
 
-/** Lit les filtres dans l'URL (source de vérité) en ignorant les valeurs invalides. */
 function parseFilters(p: ParamMap): IndicatorFilters {
   const int = (key: string) => {
     const n = Number(p.get(key));
@@ -46,7 +45,6 @@ function parseFilters(p: ParamMap): IndicatorFilters {
   };
 }
 
-/** Organisme › Indicateurs (F-34, F-35, F-15) : agrégats seulement, aucune donnée personnelle. */
 @Component({
   selector: 'app-indicateurs',
   standalone: true,
@@ -69,7 +67,6 @@ export class IndicateursComponent implements OnDestroy {
 
   protected readonly monthChoices = MONTH_CHOICES;
   protected readonly statuses = REPORT_STATUS_VALUES;
-  /** Choix de période dans le formulaire : nombre de mois ou « custom ». */
   protected periodChoice: number | 'custom' = 6;
   protected from = '';
   protected to = '';
@@ -130,7 +127,7 @@ export class IndicateursComponent implements OnDestroy {
     });
   }
 
-  /** Écrit les filtres dans l'URL ; le rechargement suit automatiquement. */
+  // L'URL est la source de vérité des filtres : le rechargement suit automatiquement.
   protected apply(patch: Partial<Record<'category_id' | 'zone' | 'status', string | number | null>> = {}): void {
     const f = this.filters();
     const custom = this.periodChoice === 'custom';
@@ -169,7 +166,6 @@ export class IndicateursComponent implements OnDestroy {
 
   private async renderMap(el: HTMLDivElement, points: OrganizationIndicators['concentration']): Promise<void> {
     if (!this.leaflet) {
-      // Leaflet n'est chargé que sur cette page (import dynamique).
       const mod = await import('leaflet');
       this.leaflet = ((mod as unknown as { default?: typeof Leaflet }).default ?? mod) as typeof Leaflet;
     }

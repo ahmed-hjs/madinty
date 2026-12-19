@@ -1,4 +1,3 @@
-// Types de l'administration : organismes et modération.
 
 export interface AdminOrganization {
   id: number;

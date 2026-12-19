@@ -2,11 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Directive, ElementRef, effect, inject, input } from '@angular/core';
 import { API_ORIGIN } from '../../core/config/api.config';
 
-/**
- * Affiche une image réservée (photo masquée par la modération) : une balise <img src> n'envoie pas
- * le jeton, on charge donc l'image via HttpClient (intercepteur JWT) puis on l'affiche en URL locale.
- * Usage : <img [appSecureSrc]="image.url" alt="…">.
- */
+// Une balise <img src> n'envoie pas le jeton JWT : l'image est chargée via HttpClient.
 @Directive({ selector: 'img[appSecureSrc]', standalone: true })
 export class SecureSrcDirective {
   readonly appSecureSrc = input.required<string>();

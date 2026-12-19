@@ -40,7 +40,6 @@ router.get(
       const { category_id, status, from, to } = req.query;
       const limit = req.query.limit || 200;
       const offset = req.query.offset || 0;
-      // Carte publique : ni rejetés, ni doublons regroupés, ni contenus masqués par la modération.
       const where = [`r.status <> 'Rejeté'`, 'r.duplicate_of_id IS NULL', 'NOT r.is_hidden'];
       const params = [req.user ? req.user.id : null];
       const add = (sql, value) => { params.push(value); where.push(sql.replace('?', `$${params.length}`)); };

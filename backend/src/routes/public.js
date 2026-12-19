@@ -11,7 +11,6 @@ const STATS = `COUNT(*)::int AS total,
   AVG(EXTRACT(EPOCH FROM (r.resolved_at - r.created_at)) / 86400) FILTER (WHERE r.resolved_at IS NOT NULL) AS delai_moyen,
   PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (r.resolved_at - r.created_at)) / 86400)
     FILTER (WHERE r.resolved_at IS NOT NULL) AS delai_median`;
-// Statistiques publiques : ni rejetés, ni doublons regroupés, ni contenus masqués par la modération.
 const PUBLIC = `r.status <> 'Rejeté' AND r.duplicate_of_id IS NULL AND NOT r.is_hidden`;
 const r1 = (v) => (v === null || v === undefined ? null : Math.round(v * 10) / 10);
 const shape = (s) => ({

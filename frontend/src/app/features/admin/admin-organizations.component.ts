@@ -10,7 +10,6 @@ import { DialogDirective } from '../../shared/dialog/dialog.directive';
 type Draft = OrganizationPayload & { id: number | null };
 const EMPTY: Draft = { id: null, name: '', type: '', description: '', public_email: '', public_phone: '', opening_hours: '' };
 
-/** Administration › Organismes (F-36) : création, modification, suppression contrôlée. */
 @Component({
   selector: 'app-admin-organizations',
   standalone: true,

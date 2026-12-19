@@ -30,7 +30,6 @@ async function changeInterventionStatus(client, intervention, newStatus, authorI
   );
 }
 
-// Entrée d'historique sans changement de statut (regroupement, annulation) : horodatée et associée à un acteur (RG-07).
 async function addHistory(client, report, authorId, comment) {
   await client.query(
     `INSERT INTO "REPORT_STATUS_HISTORY" (report_id, author_id, old_status, new_status, comment)

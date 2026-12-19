@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Scénarios de bout en bout des fonctionnalités « écarts au cahier des charges » :
-// regroupement de doublons, « pas un doublon », CRUD organisme, modération, indicateurs, équipes.
 // Prérequis : application lancée (docker compose up) avec le jeu de données de démonstration.
 const assert = require('node:assert/strict');
 
@@ -17,7 +15,7 @@ async function request(method, endpoint, token, body) {
   const res = await fetch(`${API}${endpoint}`, options);
   const text = await res.text();
   let data = text;
-  try { data = JSON.parse(text); } catch { /* corps vide ou binaire */ }
+  try { data = JSON.parse(text); } catch { data = text; }
   return { status: res.status, data };
 }
 const login = async (email) => (await request('POST', '/auth/login', null, { email, password: PW })).data.token;

@@ -15,7 +15,6 @@ interface TeamDraft extends TeamPayload {
   id: number | null;
 }
 
-/** Organisme › Équipes (F-24, F-25) : cartes d'équipe, charge, missions, création et modification. */
 @Component({
   selector: 'app-equipes',
   standalone: true,

@@ -1,6 +1,4 @@
-// Briques d'interface partagées par les pages lazy (organisme, administration) : fenêtres modales,
-// formulaires, barres CSS, texte réservé aux lecteurs d'écran. Incluses par composant (@use) pour
-// rester hors du bundle initial ; elles s'appuient sur les variables CSS globales (thèmes clair/sombre).
+// Inclus par composant (@use) pour rester hors du bundle initial.
 
 .visually-hidden {
   position: absolute !important;
@@ -14,7 +12,6 @@
   border: 0;
 }
 
-/* Barres CSS (graphiques sans dépendance) : une ligne = libellé, piste, valeur. */
 .pg-bars {
   display: flex;
   flex-direction: column;
@@ -78,7 +75,6 @@
   }
 }
 
-/* Fenêtre modale centrée (organisme, administration). */
 .pg-backdrop {
   position: fixed;
   inset: 0;

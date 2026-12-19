@@ -3,16 +3,11 @@ import type * as Leaflet from 'leaflet';
 export interface ConcentrationPoint {
   lat: number;
   lng: number;
-  /** 1 = poids de référence ; les rayons des cercles sont proportionnels. */
+  // 1 = poids de référence ; les rayons des cercles sont proportionnels.
   weight: number;
 }
 
-/**
- * Vue de concentration (F-15) en cercles Leaflet concentriques et semi-transparents :
- * leur superposition fait ressortir les zones denses, sans plugin de heatmap.
- * Partagée par la carte d'accueil et la page Indicateurs de l'organisme.
- * Leaflet est passé en paramètre pour permettre son chargement à la demande.
- */
+// Leaflet est passé en paramètre pour permettre son chargement à la demande.
 export function drawConcentration(
   L: typeof Leaflet,
   layer: Leaflet.LayerGroup,
@@ -30,7 +25,7 @@ export function drawConcentration(
   }
 }
 
-/** Poids d'une cellule agrégée : croissance en racine carrée pour garder une lecture proportionnelle. */
+// Racine carrée : la surface des cercles reste proportionnelle au nombre de signalements.
 export function weightForCount(count: number): number {
   return Math.min(2.6, 0.6 + 0.4 * Math.sqrt(Math.max(1, count)));
 }

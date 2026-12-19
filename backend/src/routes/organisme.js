@@ -44,7 +44,6 @@ router.get(
   wrap(async (req, res) => {
     const params = [req.user.organization_id];
     const where = ['c.organization_id = $1'];
-    // Les doublons regroupés sont exclus des listes de travail, sauf filtre dédié (merged=only|include).
     if (req.query.merged === 'only') where.push('r.duplicate_of_id IS NOT NULL');
     else if (req.query.merged !== 'include') where.push('r.duplicate_of_id IS NULL');
     if (req.query.status) { params.push(req.query.status); where.push(`r.status = $${params.length}::report_status_enum`); }
@@ -88,7 +87,6 @@ router.get(
 
 router.get('/reports/:id', [idParam], validate, wrap(async (req, res) => {
   const report = await getOrgReport(db, req.params.id, req.user.organization_id);
-  // F-16 / RG-16 : recherche de doublons seulement pour un dossier ouvert et non regroupé.
   const searchDuplicates = !report.duplicate_of_id && !['Clos', 'Rejeté'].includes(report.status);
   const [images, history, supports, similar, interventions, mergedInto, mergedReports] = await Promise.all([
     db.query(`SELECT id, context, kind, is_hidden, hidden_reason FROM "REPORT_IMAGES" WHERE report_id = $1 ORDER BY id`, [report.id]),
@@ -194,11 +192,8 @@ router.post(
   })
 );
 
-// ---------------------------------------------------------------------------
-// Doublons (F-16, F-17, F-20, RG-16, RG-17) : décision toujours humaine.
-// Le doublon garde son statut (il est « figé ») : c'est duplicate_of_id qui porte l'état
-// « regroupé », et tous les compteurs l'excluent. L'annulation n'a donc aucun statut à deviner.
-// ---------------------------------------------------------------------------
+// Un doublon garde son statut : seul duplicate_of_id marque le regroupement,
+// ce qui rend l'annulation possible sans deviner de statut.
 const lockPair = async (client, a, b, org) => {
   const [first, second] = a < b ? [a, b] : [b, a];
   const r1 = await getOrgReport(client, first, org, true);
@@ -271,9 +266,7 @@ router.post(
   })
 );
 
-// Annulation : le doublon redevient un dossier autonome avec son statut d'origine (jamais modifié).
-// Les soutiens transférés restent acquis au dossier principal : ils traduisent un soutien réel
-// au même problème et les retirer réécrirait l'historique (F-19, traçabilité §11).
+// Les soutiens transférés restent au dossier principal : les retirer réécrirait l'historique.
 router.post(
   '/reports/:id/unmerge',
   [idParam, body('comment').optional({ values: 'falsy' }).trim().isLength({ max: 500 })],
@@ -296,7 +289,6 @@ router.post(
   })
 );
 
-// « Ce n'est pas un doublon » : la paire n'est plus jamais proposée.
 router.post(
   '/reports/:id/not-duplicate',
   [idParam, body('other_id').isInt({ min: 1 }).withMessage('Signalement à écarter requis.').toInt()],
@@ -316,9 +308,6 @@ router.post(
   })
 );
 
-// ---------------------------------------------------------------------------
-// Équipes (F-24, F-25, RG-09)
-// ---------------------------------------------------------------------------
 router.get('/teams', wrap(async (req, res) => {
   const { rows } = await db.query(
     `SELECT t.id, t.name, t.domain, t.members_count, t.lead_id, u.full_name AS lead_name,
@@ -415,8 +404,7 @@ router.patch('/teams/:id', [idParam, ...teamFields(true)], validate, wrap(async 
   res.json(row);
 }));
 
-// Suppression refusée tant qu'une intervention de l'équipe n'est pas terminée. Les interventions
-// terminées gardent leur historique (team_id passe à NULL) ; le nom de l'équipe reste dans l'audit.
+// Les interventions terminées gardent leur historique : team_id passe à NULL.
 router.delete('/teams/:id', [idParam], validate, wrap(async (req, res) => {
   await db.tx(async (client) => {
     const team = (await client.query(
@@ -620,11 +608,7 @@ async function decideContestation(client, k, user, { decision, reason, escalate 
   await audit(client, user.id, `contestation.${decision}`, 'CONTESTATIONS', k.id);
 }
 
-// ---------------------------------------------------------------------------
-// Indicateurs (F-34, F-35, F-15) : agrégats seuls, aucune donnée personnelle (RG-03).
-// Une seule requête : un CTE « scoped » (périmètre + filtres, doublons exclus) puis les agrégats.
-// Zone : centre de zone le plus proche dans la limite de son rayon (PostGIS, calcul à la volée).
-// ---------------------------------------------------------------------------
+// Agrégats seulement : aucune donnée personnelle n'est renvoyée (RG-03).
 const GRID = 0.005; // ≈ 550 m : cellule d'agrégation de la carte de concentration
 
 router.get(

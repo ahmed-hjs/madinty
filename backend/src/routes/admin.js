@@ -77,9 +77,6 @@ router.patch(
   })
 );
 
-// ---------------------------------------------------------------------------
-// Organismes (F-36) : création, modification, suppression sans cascade silencieuse.
-// ---------------------------------------------------------------------------
 router.get('/organizations', wrap(async (_req, res) => {
   const { rows } = await db.query(
     `SELECT o.id, o.name, o.slug, o.type, o.description, o.public_email, o.public_phone, o.opening_hours,
@@ -179,9 +176,6 @@ router.delete('/organizations/:id', [idParam], validate, wrap(async (req, res) =
   res.status(204).end();
 }));
 
-// ---------------------------------------------------------------------------
-// Modération (F-37, §11) : masquer n'efface rien ; l'auteur est prévenu, l'action est auditée.
-// ---------------------------------------------------------------------------
 router.get(
   '/moderation',
   [
@@ -204,7 +198,7 @@ router.get(
                     FROM "REPORTS" r WHERE ${vis('r')}`);
     }
     if (type !== 'reports') {
-      // Photos publiques seulement (signalement, avant/après) : les photos de contestation ne sont jamais publiques.
+      // Les photos de contestation ne sont jamais publiques : elles ne sont pas modérables.
       parts.push(`SELECT 'image' AS kind, i.id, COALESCE(i.report_id, iv.report_id) AS report_id, rr.reference, rr.title, NULL AS excerpt,
                          i.context::text AS context, i.is_hidden, i.hidden_reason, i.hidden_at, i.created_at
                     FROM "REPORT_IMAGES" i
@@ -353,7 +347,6 @@ router.get('/audit-logs', [query('limit').optional().isInt({ min: 1, max: 200 })
 
 router.get('/dashboard', wrap(async (_req, res) => {
   const [s, u, c, m] = await Promise.all([
-    // Les doublons regroupés ne comptent pas : ils sont suivis via leur dossier principal.
     db.query(`SELECT status, COUNT(*)::int AS n FROM "REPORTS" WHERE duplicate_of_id IS NULL GROUP BY status`),
     db.query(`SELECT role, COUNT(*)::int AS n FROM "USERS" GROUP BY role`),
     db.query(`SELECT COUNT(*)::int AS n FROM "CONTESTATIONS" WHERE decision IS NULL`),

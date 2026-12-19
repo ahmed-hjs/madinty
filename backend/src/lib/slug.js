@@ -1,4 +1,3 @@
-// Slug d'URL pour /organismes/:slug : minuscules, sans accents, mots séparés par des tirets.
 function slugify(text) {
   const slug = String(text ?? '')
     .normalize('NFD')
@@ -12,7 +11,7 @@ function slugify(text) {
   return slug || 'organisme';
 }
 
-// Premier slug libre : base, base-2, base-3… (excludeId : l'organisme en cours de modification).
+// excludeId : l'organisme en cours de modification ne doit pas bloquer son propre slug.
 async function uniqueSlug(client, name, excludeId = null) {
   const base = slugify(name);
   const { rows } = await client.query(

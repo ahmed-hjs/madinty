@@ -1,4 +1,3 @@
-// Types de l'espace organisme : doublons, équipes, indicateurs.
 
 export interface OrgIdentity {
   id: number;
@@ -41,7 +40,7 @@ export interface OrganizationTeam {
   a_faire: number;
   a_valider: number;
   terminees: number;
-  /** Pourcentage, ou null si l'équipe n'a aucun membre déclaré. */
+  // null si l'équipe n'a aucun membre déclaré.
   charge: number | null;
   charge_formula: string;
 }

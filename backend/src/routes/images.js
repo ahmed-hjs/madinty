@@ -26,8 +26,7 @@ router.get('/:id', optionalAuth, wrap(async (req, res) => {
   );
   const img = rows[0];
   if (!img) throw new HttpError(404, 'Image introuvable.');
-  // Photo de contestation, ou photo masquée (directement ou via son signalement) :
-  // réservée à l'administration, à l'organisme concerné, à la personne qui l'a envoyée et à l'auteur du dossier.
+  // Photos de contestation et photos masquées : réservées aux personnes concernées par le dossier.
   if (img.context === 'Contestation' || img.hidden) {
     const u = req.user;
     const allowed = u && (u.role === 'Administrateur' || u.id === img.uploaded_by ||

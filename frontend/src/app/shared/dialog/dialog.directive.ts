@@ -3,15 +3,9 @@ import { AfterViewInit, Directive, ElementRef, OnDestroy, inject, output } from 
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-/** Dialogues ouverts, du plus ancien au plus récent : seul le dernier réagit au clavier. */
+// Seul le dernier dialogue ouvert réagit au clavier.
 const stack: DialogDirective[] = [];
 
-/**
- * Comportement commun des fenêtres et panneaux modaux (même logique que la fenêtre de connexion) :
- * focus initial dans la fenêtre, focus piégé (Tab / Maj+Tab), Échap pour fermer,
- * retour du focus à l'élément d'origine et blocage du défilement de la page.
- * Usage : <section role="dialog" aria-modal="true" appDialog (dismiss)="close()">.
- */
 @Directive({
   selector: '[appDialog]',
   standalone: true,

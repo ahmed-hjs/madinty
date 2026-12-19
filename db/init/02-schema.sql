@@ -114,7 +114,7 @@ CREATE TABLE "REPORTS" (
     resolved_at TIMESTAMPTZ,
     closed_at TIMESTAMPTZ,
     contest_deadline TIMESTAMPTZ,
-    -- Modération (F-37, §11) : masqué des vues publiques, jamais supprimé.
+    -- Un contenu modéré est masqué, jamais supprimé.
     is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
     hidden_reason TEXT,
     hidden_by BIGINT REFERENCES "USERS"(id) ON DELETE SET NULL,
@@ -249,7 +249,7 @@ CREATE TABLE "SETTINGS" (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- « Ce n'est pas un doublon » (F-20, RG-17) : décision humaine mémorisée pour une paire, ordonnée (a < b).
+-- Paires jugées « pas un doublon », stockées dans l'ordre (a < b) pour ne pas être reproposées.
 CREATE TABLE "DUPLICATE_DISMISSALS" (
     report_a_id BIGINT NOT NULL REFERENCES "REPORTS"(id) ON DELETE CASCADE,
     report_b_id BIGINT NOT NULL REFERENCES "REPORTS"(id) ON DELETE CASCADE,
@@ -259,8 +259,7 @@ CREATE TABLE "DUPLICATE_DISMISSALS" (
     CONSTRAINT chk_dismissal_order CHECK (report_a_id < report_b_id)
 );
 
--- Zones d'analyse des indicateurs (F-34) : un signalement est rattaché à la zone
--- dont le centre est le plus proche, dans la limite du rayon (calcul PostGIS à la volée).
+-- Un signalement appartient à la zone dont le centre est le plus proche, dans la limite du rayon.
 CREATE TABLE "ZONES" (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(120) UNIQUE NOT NULL,

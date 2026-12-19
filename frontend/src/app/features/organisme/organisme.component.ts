@@ -34,7 +34,6 @@ const EARLY_STATUSES = ['Soumis', 'En vérification', 'Accepté'];
 interface MergeDraft {
   current: OrganizationReportDetail;
   candidate: PossibleDuplicate;
-  /** Identifiant du dossier principal choisi. */
   targetId: number;
   comment: string;
 }
@@ -50,7 +49,7 @@ interface MergeDraft {
 export class OrganismeComponent {
   private readonly api = inject(OrganizationService);
 
-  /** L'onglet suit l'URL (?tab=…) pour que le menu partagé et le bouton Retour fonctionnent. */
+  // L'onglet suit l'URL (?tab=…) pour que le menu partagé et le bouton Retour fonctionnent.
   protected readonly tab = toSignal(
     inject(ActivatedRoute).queryParamMap.pipe(map((p) => (TABS.includes(p.get('tab') as Tab) ? (p.get('tab') as Tab) : 'dashboard'))),
     { initialValue: 'dashboard' as Tab },
@@ -134,7 +133,7 @@ export class OrganismeComponent {
     this.selectedReport.set(null);
   }
 
-  /** Ouvre la confirmation de regroupement. Dossier principal proposé : celui déjà engagé, sinon le plus ancien. */
+  // Dossier principal proposé : celui déjà engagé, sinon le plus ancien.
   protected askMerge(candidate: PossibleDuplicate): void {
     const current = this.selectedReport();
     if (!current) return;

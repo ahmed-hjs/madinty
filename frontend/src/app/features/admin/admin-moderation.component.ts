@@ -11,7 +11,6 @@ import { SecureSrcDirective } from '../../shared/secure-image/secure-src.directi
 
 const PAGE_SIZE = 12;
 
-/** Administration › Modération (F-37, §11) : masquer ou rétablir signalements et photos, avec motif. */
 @Component({
   selector: 'app-admin-moderation',
   standalone: true,

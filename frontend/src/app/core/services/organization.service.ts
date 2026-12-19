@@ -100,7 +100,7 @@ export class OrganizationService {
   private me$?: Observable<OrgIdentity>;
   private meToken: string | null = null;
 
-  /** Identité de l'organisme connecté (mise en cache par session pour la navigation). */
+  // Mise en cache pour éviter une requête à chaque changement de page.
   me(): Observable<OrgIdentity> {
     const token = this.auth.token();
     if (!this.me$ || token !== this.meToken) {

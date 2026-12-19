@@ -13,7 +13,6 @@ interface NavItem {
   tab?: string;
 }
 
-/** Menu de l'espace organisme, partagé par /organisme, /organisme/equipes et /organisme/indicateurs. */
 @Component({
   selector: 'app-org-nav',
   standalone: true,
