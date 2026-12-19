@@ -1,9 +1,11 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const morgan = require('morgan');
 const db = require('./config/db');
 
 const app = express();
+app.use(morgan('dev'));
 // Les photos sont lues par le frontend (autre origine) : autoriser le chargement cross-origin.
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:4200' }));
