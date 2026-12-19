@@ -1,3 +1,5 @@
+DROP TABLE IF EXISTS "ZONES" CASCADE;
+DROP TABLE IF EXISTS "DUPLICATE_DISMISSALS" CASCADE;
 DROP TABLE IF EXISTS "SETTINGS" CASCADE;
 DROP TABLE IF EXISTS "AUDIT_LOGS" CASCADE;
 DROP TABLE IF EXISTS "NOTIFICATIONS" CASCADE;
@@ -50,7 +52,8 @@ CREATE TABLE "ORGANIZATIONS" (
 
 CREATE TABLE "USERS" (
     id BIGSERIAL PRIMARY KEY,
-    organization_id BIGINT REFERENCES "ORGANIZATIONS"(id) ON DELETE SET NULL,
+    -- RESTRICT : un organisme ne peut pas être supprimé tant que des comptes y sont rattachés.
+    organization_id BIGINT REFERENCES "ORGANIZATIONS"(id) ON DELETE RESTRICT,
     full_name VARCHAR(255) NOT NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
@@ -70,7 +73,7 @@ CREATE TABLE "PASSWORD_RESET_TOKENS" (
 
 CREATE TABLE "TEAMS" (
     id BIGSERIAL PRIMARY KEY,
-    organization_id BIGINT REFERENCES "ORGANIZATIONS"(id) ON DELETE CASCADE,
+    organization_id BIGINT REFERENCES "ORGANIZATIONS"(id) ON DELETE RESTRICT,
     lead_id BIGINT REFERENCES "USERS"(id) ON DELETE SET NULL,
     name VARCHAR(255) NOT NULL,
     domain VARCHAR(255),
@@ -79,7 +82,7 @@ CREATE TABLE "TEAMS" (
 
 CREATE TABLE "CATEGORIES" (
     id BIGSERIAL PRIMARY KEY,
-    organization_id BIGINT REFERENCES "ORGANIZATIONS"(id) ON DELETE CASCADE,
+    organization_id BIGINT REFERENCES "ORGANIZATIONS"(id) ON DELETE RESTRICT,
     label VARCHAR(255) UNIQUE NOT NULL,
     description TEXT,
     severity_weight NUMERIC,
@@ -111,7 +114,14 @@ CREATE TABLE "REPORTS" (
     resolved_at TIMESTAMPTZ,
     closed_at TIMESTAMPTZ,
     contest_deadline TIMESTAMPTZ,
+    -- Modération (F-37, §11) : masqué des vues publiques, jamais supprimé.
+    is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
+    hidden_reason TEXT,
+    hidden_by BIGINT REFERENCES "USERS"(id) ON DELETE SET NULL,
+    hidden_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_reports_hidden_reason CHECK (NOT is_hidden OR length(btrim(COALESCE(hidden_reason, ''))) > 0),
+    CONSTRAINT chk_reports_not_self_duplicate CHECK (duplicate_of_id IS DISTINCT FROM id),
     CONSTRAINT chk_reports_description_not_blank CHECK (length(btrim(description)) > 0),
     CONSTRAINT chk_reports_latitude  CHECK (latitude  BETWEEN -90  AND 90),
     CONSTRAINT chk_reports_longitude CHECK (longitude BETWEEN -180 AND 180),
@@ -200,7 +210,12 @@ CREATE TABLE "REPORT_IMAGES" (
     storage_path VARCHAR(500) UNIQUE NOT NULL,
     mime_type VARCHAR(100),
     size_bytes INT,
+    is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
+    hidden_reason TEXT,
+    hidden_by BIGINT REFERENCES "USERS"(id) ON DELETE SET NULL,
+    hidden_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_images_hidden_reason CHECK (NOT is_hidden OR length(btrim(COALESCE(hidden_reason, ''))) > 0),
     CONSTRAINT chk_images_kind CHECK (
         (context = 'Intervention' AND kind IS NOT NULL)
         OR (context <> 'Intervention' AND kind IS NULL)
@@ -234,6 +249,26 @@ CREATE TABLE "SETTINGS" (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
+-- « Ce n'est pas un doublon » (F-20, RG-17) : décision humaine mémorisée pour une paire, ordonnée (a < b).
+CREATE TABLE "DUPLICATE_DISMISSALS" (
+    report_a_id BIGINT NOT NULL REFERENCES "REPORTS"(id) ON DELETE CASCADE,
+    report_b_id BIGINT NOT NULL REFERENCES "REPORTS"(id) ON DELETE CASCADE,
+    dismissed_by BIGINT REFERENCES "USERS"(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (report_a_id, report_b_id),
+    CONSTRAINT chk_dismissal_order CHECK (report_a_id < report_b_id)
+);
+
+-- Zones d'analyse des indicateurs (F-34) : un signalement est rattaché à la zone
+-- dont le centre est le plus proche, dans la limite du rayon (calcul PostGIS à la volée).
+CREATE TABLE "ZONES" (
+    id BIGSERIAL PRIMARY KEY,
+    name VARCHAR(120) UNIQUE NOT NULL,
+    center_lat NUMERIC(10, 8) NOT NULL CHECK (center_lat BETWEEN -90 AND 90),
+    center_lng NUMERIC(11, 8) NOT NULL CHECK (center_lng BETWEEN -180 AND 180),
+    radius_m INT NOT NULL DEFAULT 2500 CHECK (radius_m > 0)
+);
+
 CREATE INDEX idx_reports_category_status ON "REPORTS" (category_id, status);
 CREATE INDEX idx_reports_coords         ON "REPORTS" (latitude, longitude);
 CREATE INDEX idx_reports_user           ON "REPORTS" (user_id);
@@ -251,3 +286,6 @@ CREATE INDEX idx_images_contestation    ON "REPORT_IMAGES" (contestation_id);
 CREATE INDEX idx_notifications_user_read ON "NOTIFICATIONS" (user_id, is_read, created_at);
 CREATE INDEX idx_users_org              ON "USERS" (organization_id);
 CREATE INDEX idx_teams_org              ON "TEAMS" (organization_id);
+CREATE INDEX idx_reports_hidden         ON "REPORTS" (is_hidden) WHERE is_hidden;
+CREATE INDEX idx_images_hidden          ON "REPORT_IMAGES" (is_hidden) WHERE is_hidden;
+CREATE INDEX idx_dismissals_b           ON "DUPLICATE_DISMISSALS" (report_b_id);

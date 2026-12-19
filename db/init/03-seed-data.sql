@@ -72,7 +72,15 @@ SELECT v.id, 'MD-' || lpad(v.id::text, 4, '0'), u.id, c.id, v.title, v.descripti
     (13, 'Lampadaire éteint', 'Le lampadaire de l’angle ne s’allume plus depuis une semaine.', 'Place Pasteur', 'Éclairage public', 36.8219, 10.1803, 'Clos', 'Moyenne', 'amel.sassi@example.com', 'contact.citoyen@commune-tunis.gov.tn', 400, 230, 200),
     (14, 'Banc cassé', 'Le banc est arraché de son support et couché sur l’herbe.', 'Av. Habib Thameur', 'Mobilier urbain', 36.7983, 10.1872, 'En vérification', NULL, 'youssef.ayari@example.com', NULL, 20, NULL, NULL),
     (15, 'Trottoir effondré', 'Un morceau de trottoir s’est effondré, un trou d’environ un mètre est apparu devant un commerce.', 'Av. Habib Thameur', 'Voirie et trottoirs', 36.8008, 10.1881, 'Accepté', 'Haute', 'ines.mansour@example.com', 'contact.citoyen@commune-tunis.gov.tn', 40, NULL, NULL),
-    (16, 'Câble électrique pendant', 'Un câble électrique pend d’un poteau à hauteur d’homme, au-dessus du trottoir.', 'Cité El Khadra', 'Danger électrique', 36.8349, 10.1521, 'Soumis', NULL, 'amel.sassi@example.com', NULL, 12, NULL, NULL)
+    (16, 'Câble électrique pendant', 'Un câble électrique pend d’un poteau à hauteur d’homme, au-dessus du trottoir.', 'Cité El Khadra', 'Danger électrique', 36.8349, 10.1521, 'Soumis', NULL, 'amel.sassi@example.com', NULL, 12, NULL, NULL),
+    -- Doublons proposables (même catégorie, < 100 m, dates proches) : décision humaine attendue (RG-17).
+    (17, 'Lampadaire éteint près de l’école', 'Le lampadaire à l’entrée de l’école ne s’allume plus le soir, c’est très sombre.', 'Av. de la Liberté', 'Éclairage public', 36.8129, 10.1798, 'Soumis', NULL, 'ines.mansour@example.com', NULL, 20, NULL, NULL),
+    (18, 'Trou dans la chaussée', 'Un trou profond s’est formé à l’entrée de la rue, les voitures font des écarts.', 'Rue de Marseille', 'Voirie et trottoirs', 36.7996, 10.1829, 'Soumis', NULL, 'ines.mansour@example.com', NULL, 10, NULL, NULL),
+    (19, 'Gravats abandonnés', 'Des gravats et des sacs ont été abandonnés le long du mur depuis plusieurs jours.', 'Rue Ibn Khaldoun', 'Déchets et propreté', 36.8062, 10.1844, 'En vérification', NULL, 'youssef.ayari@example.com', NULL, 4, NULL, NULL),
+    -- Doublon déjà regroupé avec MD-0006 (voir UPDATE plus bas).
+    (20, 'Banc abîmé au parc', 'Le banc près de l’entrée du parc a des lattes cassées.', 'Parc du Belvédère', 'Mobilier urbain', 36.8237, 10.1722, 'Soumis', NULL, 'ines.mansour@example.com', NULL, 26, NULL, NULL),
+    -- Contenu masqué par la modération (plaque d’immatriculation, §11).
+    (21, 'Voiture garée sur le trottoir', 'Une voiture immatriculée 123 TU 4567 est garée tous les jours sur le trottoir, les piétons passent sur la route.', 'Av. Habib Bourguiba', 'Voirie et trottoirs', 36.7999, 10.1815, 'Soumis', NULL, 'youssef.ayari@example.com', NULL, 8, NULL, NULL)
   ) AS v(id, title, description, address, cat_label, lat, lng, status, priority, author_email, org_email, created_h, resolved_h, closed_h)
   JOIN "USERS" u ON u.email = v.author_email
   JOIN "CATEGORIES" c ON c.label = v.cat_label
@@ -139,7 +147,15 @@ SELECT v.report_id, u.id, v.old_status::report_status_enum, v.new_status::report
     (15, 'ines.mansour@example.com', NULL, 'Soumis', 'Signalement créé', 40),
     (15, 'contact.citoyen@commune-tunis.gov.tn', 'Soumis', 'En vérification', 'Dossier pris en charge pour vérification', 39),
     (15, 'contact.citoyen@commune-tunis.gov.tn', 'En vérification', 'Accepté', 'Signalement accepté', 37),
-    (16, 'amel.sassi@example.com', NULL, 'Soumis', 'Signalement créé', 12)
+    (16, 'amel.sassi@example.com', NULL, 'Soumis', 'Signalement créé', 12),
+    (17, 'ines.mansour@example.com', NULL, 'Soumis', 'Signalement créé', 20),
+    (18, 'ines.mansour@example.com', NULL, 'Soumis', 'Signalement créé', 10),
+    (19, 'youssef.ayari@example.com', NULL, 'Soumis', 'Signalement créé', 4),
+    (19, 'contact.citoyen@commune-tunis.gov.tn', 'Soumis', 'En vérification', 'Dossier pris en charge pour vérification', 3),
+    (20, 'ines.mansour@example.com', NULL, 'Soumis', 'Signalement créé', 26),
+    (20, 'contact.citoyen@commune-tunis.gov.tn', 'Soumis', 'Soumis', 'Regroupé avec MD-0006', 24),
+    (6, 'contact.citoyen@commune-tunis.gov.tn', 'Soumis', 'Soumis', 'Signalement MD-0020 regroupé avec ce dossier', 24),
+    (21, 'youssef.ayari@example.com', NULL, 'Soumis', 'Signalement créé', 8)
   ) AS v(report_id, who, old_status, new_status, comment, h)
   JOIN "USERS" u ON u.email = v.who;
 
@@ -163,9 +179,40 @@ SELECT v.report_id, u.id, now() - v.h * interval '1 hour'
     (12, 'ines.mansour@example.com', 50),
     (15, 'amel.sassi@example.com', 38),
     (15, 'youssef.ayari@example.com', 35),
-    (16, 'youssef.ayari@example.com', 10)
+    (16, 'youssef.ayari@example.com', 10),
+    (17, 'amel.sassi@example.com', 18),
+    -- Soutien transféré lors du regroupement de MD-0020 avec MD-0006 (l’auteure de MD-0020 soutient MD-0006).
+    (6, 'ines.mansour@example.com', 24)
   ) AS v(report_id, who, h)
   JOIN "USERS" u ON u.email = v.who;
+
+UPDATE "REPORTS" SET duplicate_of_id = 6 WHERE id = 20;
+
+UPDATE "REPORTS"
+   SET is_hidden = TRUE,
+       hidden_reason = 'Plaque d’immatriculation lisible dans la description (§11).',
+       hidden_by = (SELECT id FROM "USERS" WHERE email = 'ahmed.hajsaid@supcom.tn'),
+       hidden_at = now() - interval '6 hours'
+ WHERE id = 21;
+
+INSERT INTO "NOTIFICATIONS" (user_id, report_id, type, content, created_at)
+SELECT u.id, v.report_id, v.type, v.content, now() - v.h * interval '1 hour'
+  FROM (VALUES
+    ('ines.mansour@example.com', 20, 'regroupement', 'Votre signalement MD-0020 a été regroupé avec MD-0006, qui concerne le même problème. Suivez MD-0006 pour connaître l’avancement.', 24),
+    ('youssef.ayari@example.com', 21, 'moderation', 'Votre signalement MD-0021 a été masqué par la modération : Plaque d’immatriculation lisible dans la description (§11).', 6)
+  ) AS v(who, report_id, type, content, h)
+  JOIN "USERS" u ON u.email = v.who;
+
+INSERT INTO "AUDIT_LOGS" (actor_id, action, resource, resource_id, metadata, created_at) VALUES
+((SELECT id FROM "USERS" WHERE email = 'contact.citoyen@commune-tunis.gov.tn'), 'report.merge', 'REPORTS', 20, '{"target_id": 6}', now() - interval '24 hours'),
+((SELECT id FROM "USERS" WHERE email = 'ahmed.hajsaid@supcom.tn'), 'moderation.hide', 'REPORTS', 21, '{"reason": "Plaque d’immatriculation lisible dans la description (§11)."}', now() - interval '6 hours');
+
+-- Zones d’analyse : centres choisis d’après les adresses du jeu de données.
+INSERT INTO "ZONES" (name, center_lat, center_lng, radius_m) VALUES
+('Centre-ville', 36.8010, 10.1840, 2500),
+('Lafayette – Belvédère', 36.8180, 10.1780, 2500),
+('El Khadra', 36.8355, 10.1510, 2500),
+('Ennasr', 36.8600, 10.1610, 2500);
 
 INSERT INTO "INTERVENTIONS" (id, reference, report_id, organization_id, team_id, lead_id, created_by, priority, planned_date,
                              instructions, status, work_report, submitted_at, validated_at, validated_by)
