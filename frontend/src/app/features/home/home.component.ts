@@ -36,6 +36,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { AuthModalService, AuthView } from '../auth/auth-modal.service';
 import { IconComponent } from '../../shared/icon/icon.component';
 import { buildPinIcon } from '../../shared/map/map-pin';
+import { drawConcentration } from '../../shared/map/concentration';
 
 type FilterKey = 'category' | 'status' | 'period' | 'priority';
 type Period = 'all' | '24h' | '7d' | '30d';
@@ -442,17 +443,10 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private renderHeat(list: Report[]): void {
-    this.zone.runOutsideAngular(() => {
-      this.heatLayer.clearLayers();
-      const weight: Record<Priority, number> = { haute: 1.4, moyenne: 1, basse: 0.7 };
-      for (const r of list) {
-        const w = weight[r.priority];
-        const common = { stroke: false, interactive: false, fillColor: '#EA4335' } as const;
-        L.circle([r.lat, r.lng], { ...common, radius: 520 * w, fillColor: '#FBBC04', fillOpacity: 0.1 }).addTo(this.heatLayer);
-        L.circle([r.lat, r.lng], { ...common, radius: 340 * w, fillOpacity: 0.1 }).addTo(this.heatLayer);
-        L.circle([r.lat, r.lng], { ...common, radius: 180 * w, fillOpacity: 0.14 }).addTo(this.heatLayer);
-      }
-    });
+    const weight: Record<Priority, number> = { haute: 1.4, moyenne: 1, basse: 0.7 };
+    this.zone.runOutsideAngular(() =>
+      drawConcentration(L, this.heatLayer, list.map((r) => ({ lat: r.lat, lng: r.lng, weight: weight[r.priority] }))),
+    );
   }
 
   private fitToReports(list: Report[], animate: boolean): void {

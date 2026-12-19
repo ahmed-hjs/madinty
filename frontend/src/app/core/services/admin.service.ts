@@ -2,6 +2,15 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../config/api.config';
+import {
+  AdminOrganization,
+  ModerationPage,
+  ModerationType,
+  ModerationVisibility,
+  OrganizationPayload,
+} from '../models/admin.model';
+
+export type { AdminOrganization } from '../models/admin.model';
 
 export type AdminRole = 'Citoyen' | 'Administrateur' | 'Organisme' | "Responsable d'équipe";
 export type AdminUserState = 'Actif' | 'Inactif' | 'Suspendu';
@@ -18,15 +27,6 @@ export interface AdminUser {
 }
 
 export type AdminUserMutation = Pick<AdminUser, 'id' | 'full_name' | 'email' | 'role' | 'state' | 'organization_id'>;
-
-export interface AdminOrganization {
-  id: number;
-  name: string;
-  slug: string | null;
-  type: string | null;
-  teams: number;
-  categories: number;
-}
 
 export interface AdminCategory {
   id: number;
@@ -59,6 +59,7 @@ export interface AdminDashboard {
   signalements_par_statut: Record<string, number>;
   utilisateurs_par_role: Record<string, number>;
   contestations_a_examiner: number;
+  contenus_masques: number;
 }
 
 export interface AdminContestation {
@@ -103,6 +104,28 @@ export class AdminService {
 
   organizations(): Observable<AdminOrganization[]> {
     return this.http.get<AdminOrganization[]>(`${this.base}/organizations`);
+  }
+
+  createOrganization(payload: OrganizationPayload): Observable<AdminOrganization> {
+    return this.http.post<AdminOrganization>(`${this.base}/organizations`, payload);
+  }
+
+  updateOrganization(id: number, payload: Partial<OrganizationPayload>): Observable<AdminOrganization> {
+    return this.http.patch<AdminOrganization>(`${this.base}/organizations/${id}`, payload);
+  }
+
+  deleteOrganization(id: number): Observable<unknown> {
+    return this.http.delete(`${this.base}/organizations/${id}`);
+  }
+
+  moderation(visibility: ModerationVisibility, type: ModerationType, offset = 0, limit = 12): Observable<ModerationPage> {
+    const params = new HttpParams().set('visibility', visibility).set('type', type).set('offset', offset).set('limit', limit);
+    return this.http.get<ModerationPage>(`${this.base}/moderation`, { params });
+  }
+
+  moderate(kind: 'report' | 'image', id: number, action: 'hide' | 'restore', reason?: string): Observable<unknown> {
+    const path = kind === 'report' ? 'reports' : 'images';
+    return this.http.post(`${this.base}/moderation/${path}/${id}`, { action, reason: reason || undefined });
   }
 
   categories(): Observable<AdminCategory[]> {

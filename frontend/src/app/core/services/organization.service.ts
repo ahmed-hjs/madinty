@@ -1,7 +1,21 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, shareReplay } from 'rxjs';
 import { API_URL } from '../config/api.config';
+import { AuthService } from './auth.service';
+import {
+  IndicatorFilters,
+  LinkedReport,
+  MergeResult,
+  OrgIdentity,
+  OrganizationIndicators,
+  OrganizationTeam,
+  PossibleDuplicate,
+  TeamLead,
+  TeamPayload,
+} from '../models/organisme.model';
+
+export type { OrganizationIndicators, OrganizationTeam } from '../models/organisme.model';
 
 export interface OrganizationReport {
   id: number;
@@ -14,11 +28,15 @@ export interface OrganizationReport {
   category_id: number;
   category_label: string;
   supports_count: number;
+  is_hidden: boolean;
+  duplicate_of_id: number | null;
+  merged_into_reference: string | null;
 }
 
 export interface OrganizationReportList {
   items: OrganizationReport[];
   counts_by_status: Record<string, number>;
+  merged_count: number;
 }
 
 export interface OrganizationReportDetail extends OrganizationReport {
@@ -30,21 +48,13 @@ export interface OrganizationReportDetail extends OrganizationReport {
   rejection_reason: string | null;
   rejection_comment: string | null;
   supports_count: number;
-  images: { id: number; context: string; kind: string | null; url: string }[];
+  hidden_reason: string | null;
+  images: { id: number; context: string; kind: string | null; url: string; is_hidden: boolean; hidden_reason: string | null }[];
   history: { old_status: string | null; new_status: string; comment: string | null; created_at: string; actor: string }[];
-  possible_duplicates: { id: number; reference: string; title: string; status: string; distance_m: number }[];
+  possible_duplicates: PossibleDuplicate[];
   interventions: { id: number; reference: string; status: string }[];
-}
-
-export interface OrganizationTeam {
-  id: number;
-  name: string;
-  domain: string | null;
-  members_count: number;
-  lead_id: number | null;
-  lead_name: string | null;
-  en_cours: number;
-  a_faire: number;
+  merged_into: LinkedReport | null;
+  merged_reports: LinkedReport[];
 }
 
 export interface OrganizationIntervention {
@@ -82,32 +92,42 @@ export interface OrganizationContestation {
   images: { id: number; url: string }[];
 }
 
-export interface OrganizationIndicators {
-  perimetre: string;
-  periode: string;
-  total: number;
-  a_examiner: number;
-  en_cours: number;
-  en_attente: number;
-  taux_resolution: number;
-  delai_moyen_jours: number | null;
-  delai_median_jours: number | null;
-  taux_contestation: number;
-  par_categorie: { label: string; total: number; resolus: number; delai_moyen_jours: number | null }[];
-  par_mois: { mois: string; recus: number; resolus: number }[];
-  note: string;
-}
-
 @Injectable({ providedIn: 'root' })
 export class OrganizationService {
   private readonly http = inject(HttpClient);
   private readonly base = `${API_URL}/organisme`;
+  private readonly auth = inject(AuthService);
+  private me$?: Observable<OrgIdentity>;
+  private meToken: string | null = null;
 
-  reports(status?: string, q?: string): Observable<OrganizationReportList> {
+  /** Identité de l'organisme connecté (mise en cache par session pour la navigation). */
+  me(): Observable<OrgIdentity> {
+    const token = this.auth.token();
+    if (!this.me$ || token !== this.meToken) {
+      this.meToken = token;
+      this.me$ = this.http.get<OrgIdentity>(`${this.base}/me`).pipe(shareReplay({ bufferSize: 1, refCount: false }));
+    }
+    return this.me$;
+  }
+
+  reports(status?: string, q?: string, merged?: 'only'): Observable<OrganizationReportList> {
     let params = new HttpParams();
     if (status) params = params.set('status', status);
     if (q) params = params.set('q', q);
+    if (merged) params = params.set('merged', merged);
     return this.http.get<OrganizationReportList>(`${this.base}/reports`, { params });
+  }
+
+  merge(id: number, targetId: number, comment?: string): Observable<MergeResult> {
+    return this.http.post<MergeResult>(`${this.base}/reports/${id}/merge`, { target_id: targetId, comment: comment || undefined });
+  }
+
+  unmerge(id: number, comment?: string): Observable<{ id: number; status: string }> {
+    return this.http.post<{ id: number; status: string }>(`${this.base}/reports/${id}/unmerge`, { comment: comment || undefined });
+  }
+
+  notDuplicate(id: number, otherId: number): Observable<{ ok: boolean }> {
+    return this.http.post<{ ok: boolean }>(`${this.base}/reports/${id}/not-duplicate`, { other_id: otherId });
   }
 
   report(id: number): Observable<OrganizationReportDetail> {
@@ -126,9 +146,26 @@ export class OrganizationService {
     return this.http.get<OrganizationTeam[]>(`${this.base}/teams`);
   }
 
-  interventions(status?: string): Observable<OrganizationIntervention[]> {
+  teamLeads(): Observable<TeamLead[]> {
+    return this.http.get<TeamLead[]>(`${this.base}/team-leads`);
+  }
+
+  createTeam(payload: TeamPayload): Observable<unknown> {
+    return this.http.post(`${this.base}/teams`, payload);
+  }
+
+  updateTeam(id: number, payload: Partial<TeamPayload>): Observable<unknown> {
+    return this.http.patch(`${this.base}/teams/${id}`, payload);
+  }
+
+  deleteTeam(id: number): Observable<unknown> {
+    return this.http.delete(`${this.base}/teams/${id}`);
+  }
+
+  interventions(status?: string, teamId?: number): Observable<OrganizationIntervention[]> {
     let params = new HttpParams();
     if (status) params = params.set('status', status);
+    if (teamId) params = params.set('team_id', teamId);
     return this.http.get<OrganizationIntervention[]>(`${this.base}/interventions`, { params });
   }
 
@@ -160,8 +197,11 @@ export class OrganizationService {
     return this.http.post<{ ok: boolean }>(`${this.base}/contestations/${id}/decision`, payload);
   }
 
-  indicators(months = 6): Observable<OrganizationIndicators> {
-    const params = new HttpParams().set('months', months);
+  indicators(filters: IndicatorFilters = { months: 6 }): Observable<OrganizationIndicators> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(filters)) {
+      if (value !== undefined && value !== null && value !== '') params = params.set(key, String(value));
+    }
     return this.http.get<OrganizationIndicators>(`${this.base}/indicators`, { params });
   }
 }

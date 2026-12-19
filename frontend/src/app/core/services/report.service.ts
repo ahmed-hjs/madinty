@@ -53,6 +53,8 @@ export interface ReportImage {
   context: 'Signalement' | 'Intervention' | 'Contestation';
   kind: 'Avant' | 'Après' | null;
   url: string;
+  is_hidden?: boolean;
+  hidden_reason?: string | null;
 }
 
 export interface HistoryItem {
@@ -84,6 +86,9 @@ export interface ReportDetail extends ApiReport {
   rejection_comment?: string | null;
   history?: HistoryItem[];
   contestation?: ContestationInfo | null;
+  is_hidden?: boolean;
+  hidden_reason?: string | null;
+  merged_into: { reference: string; title: string; status: string } | null;
 }
 
 export interface MineItem {
@@ -98,6 +103,9 @@ export interface MineItem {
   organization_name: string;
   supports_count: number;
   contested: boolean;
+  is_hidden: boolean;
+  hidden_reason: string | null;
+  merged_into_reference: string | null;
 }
 
 export interface SupportedItem {
