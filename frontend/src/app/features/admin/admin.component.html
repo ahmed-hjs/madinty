@@ -5,7 +5,7 @@
     <div>
       <p class="pg-eyebrow">Espace administration</p>
       <h1 class="pg-title">Administration</h1>
-      <p class="pg-lead">Gestion des comptes, catégories, paramètres et contestations signalées à l’administration.</p>
+      <p class="pg-lead">Gestion des comptes, organismes, catégories, modération des contenus, paramètres et contestations signalées à l’administration.</p>
     </div>
     <button type="button" class="pg-btn pg-btn--outline" [disabled]="loading()" (click)="load()">Actualiser</button>
   </div>
@@ -13,8 +13,9 @@
   <nav class="tabs" aria-label="Sections d’administration">
     <button type="button" [class.on]="tab() === 'overview'" [attr.aria-current]="tab() === 'overview' ? 'page' : null" (click)="setTab('overview')">Vue d’ensemble</button>
     <button type="button" [class.on]="tab() === 'users'" [attr.aria-current]="tab() === 'users' ? 'page' : null" (click)="setTab('users')">Utilisateurs</button>
-    <button type="button" [class.on]="tab() === 'organizations'" [attr.aria-current]="tab() === 'organizations' ? 'page' : null" (click)="setTab('organizations')">Organismes</button>
+    <button type="button" [class.on]="tab() === 'organizations'" [attr.aria-current]="tab() === 'organizations' ? 'page' : null" (click)="setTab('organizations')">Organismes &amp; équipes</button>
     <button type="button" [class.on]="tab() === 'categories'" [attr.aria-current]="tab() === 'categories' ? 'page' : null" (click)="setTab('categories')">Catégories</button>
+    <button type="button" [class.on]="tab() === 'moderation'" [attr.aria-current]="tab() === 'moderation' ? 'page' : null" (click)="setTab('moderation')">Modération</button>
     <button type="button" [class.on]="tab() === 'contests'" [attr.aria-current]="tab() === 'contests' ? 'page' : null" (click)="setTab('contests')">
       Contestations @if (contests().length) { <span class="badge">{{ contests().length }}</span> }
     </button>
@@ -64,6 +65,7 @@
           <button type="button" class="pg-btn pg-btn--primary" (click)="setTab('contests')">Examiner les contestations</button>
           <button type="button" class="pg-btn pg-btn--outline" (click)="setTab('users')">Gérer les utilisateurs</button>
           <button type="button" class="pg-btn pg-btn--outline" (click)="setTab('categories')">Gérer les catégories</button>
+          <button type="button" class="pg-btn pg-btn--outline" (click)="setTab('moderation')">Modération ({{ data.contenus_masques }} masqué(s))</button>
         </section>
       }
     }
@@ -132,19 +134,11 @@
     }
 
     @if (tab() === 'organizations') {
-      <section class="list-section">
-        <div class="section-heading"><div><h2 class="pg-h2">Organismes enregistrés</h2><p class="muted">Vue consultative des organismes rattachés à la plateforme.</p></div></div>
-        <div class="org-grid">
-          @for (organization of organizations(); track organization.id) {
-            <article class="pg-card organization">
-              <span class="org-icon" aria-hidden="true">{{ organization.name.slice(0, 1) }}</span>
-              <div><h3>{{ organization.name }}</h3><p class="muted">{{ organization.type || 'Type non précisé' }}</p>
-                <div class="org-stats"><span>{{ organization.teams }} équipes</span><span>{{ organization.categories }} catégories</span></div>
-              </div>
-            </article>
-          }
-        </div>
-      </section>
+      <app-admin-organizations [organizations]="organizations()" (changed)="onOrganizationsChanged($event)" />
+    }
+
+    @if (tab() === 'moderation') {
+      <app-admin-moderation (openAudit)="setTab('audit')" />
     }
 
     @if (tab() === 'categories') {
@@ -244,7 +238,7 @@
 
 @if (editingCategory(); as category) {
   <div class="backdrop" (click)="closeCategoryEditor()">
-    <section class="dialog pg-card" role="dialog" aria-modal="true" aria-label="Modifier une catégorie" (click)="$event.stopPropagation()">
+    <section class="dialog pg-card" role="dialog" aria-modal="true" aria-label="Modifier une catégorie" appDialog (dismiss)="closeCategoryEditor()" (click)="$event.stopPropagation()">
       <button type="button" class="close" (click)="closeCategoryEditor()" aria-label="Fermer">×</button>
       <p class="pg-eyebrow">Catégorie #{{ category.id }}</p>
       <h2>Modifier la catégorie</h2>

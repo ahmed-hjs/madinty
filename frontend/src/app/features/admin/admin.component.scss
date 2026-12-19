@@ -48,14 +48,6 @@ table { width: 100%; border-collapse: collapse; background: var(--glass-bg); tex
 }
 .subline { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
 .empty-row { padding: 28px; color: var(--muted); text-align: center; }
-.org-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.organization { display: flex; align-items: flex-start; gap: 14px;
-  h3 { margin: 0; font-size: 16px; } p { margin: 3px 0 10px; }
-}
-.org-icon { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: 13px; background: var(--tint-blue-bg); color: var(--link); font-size: 20px; font-weight: 800; }
-.org-stats { display: flex; flex-wrap: wrap; gap: 8px;
-  span { padding: 4px 9px; border-radius: 999px; background: var(--neutral); color: var(--muted); font-size: 12px; }
-}
 .state { display: inline-flex; padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 700;
   &.active { background: var(--st-resolu-bg); color: var(--st-resolu-fg); }
   &.inactive { background: var(--neutral); color: var(--muted); }
@@ -98,7 +90,7 @@ table { width: 100%; border-collapse: collapse; background: var(--glass-bg); tex
 }
 @media (max-width: 560px) {
   .top { align-items: flex-start; flex-direction: column; }
-  .summary, .org-grid, .form-grid, .category-form { grid-template-columns: 1fr; }
+  .summary, .form-grid, .category-form { grid-template-columns: 1fr; }
   .filters { width: 100%; flex-direction: column; }
   .filters input { min-width: 0; }
   .contest-head { flex-direction: column; }

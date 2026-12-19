@@ -1,0 +1,108 @@
+<section class="section">
+  <div class="head">
+    <div>
+      <h2 class="pg-h2">Modération</h2>
+      <p class="muted">Masquez les contenus qui exposent des visages, des plaques ou des données personnelles (§11). Rien n’est supprimé : le contenu reste visible pour son auteur, l’organisme et l’administration.</p>
+    </div>
+    <button type="button" class="pg-btn pg-btn--outline" (click)="openAudit.emit()">Voir le journal d’audit</button>
+  </div>
+
+  <form class="filters" aria-label="Filtres de modération">
+    <label>Visibilité
+      <select name="visibility" [(ngModel)]="visibility" (ngModelChange)="load(0)">
+        <option value="all">Tous</option><option value="visible">Visibles</option><option value="hidden">Masqués</option>
+      </select>
+    </label>
+    <label>Contenu
+      <select name="type" [(ngModel)]="type" (ngModelChange)="load(0)">
+        <option value="all">Signalements et photos</option><option value="reports">Signalements</option><option value="images">Photos</option>
+      </select>
+    </label>
+  </form>
+
+  @if (notice(); as n) { <p class="muted" role="status">{{ n }}</p> }
+
+  @if (loading() && !page()) {
+    <p class="pg-state" role="status">Chargement de la file de modération…</p>
+  } @else if (error(); as e) {
+    <div class="pg-state" role="alert"><p>{{ e }}</p><button type="button" class="pg-btn pg-btn--outline" (click)="load()">Réessayer</button></div>
+  } @else if (page(); as p) {
+    @if (!p.items.length) {
+      <p class="pg-state">Aucun contenu dans cette vue.</p>
+    }
+    <ul class="cards" [attr.aria-busy]="loading()">
+      @for (item of p.items; track item.kind + item.id) {
+        <li class="pg-card card">
+          @if (item.kind === 'image' && item.url) {
+            <img class="thumb" [appSecureSrc]="item.url" [alt]="label(item)" loading="lazy">
+          }
+          <h3>{{ label(item) }}</h3>
+          @if (item.title) { <p>{{ item.title }}</p> }
+          @if (item.excerpt) { <p class="excerpt">{{ item.excerpt }}</p> }
+          <p class="muted">Déposé le {{ item.created_at | date: 'dd/MM/yyyy HH:mm' }}</p>
+          @if (item.is_hidden) {
+            <span class="pg-flag">Masqué par la modération</span>
+            <p class="excerpt">Motif : {{ item.hidden_reason }}</p>
+          }
+          <div class="row">
+            @if (item.reference) { <a class="link" [routerLink]="['/signalements', item.reference]">Ouvrir le dossier</a> }
+            <button type="button" class="small" (click)="preview.set(item)">Aperçu</button>
+            @if (item.is_hidden) {
+              <button type="button" class="small" [disabled]="busy()" (click)="restore(item)">Rétablir</button>
+            } @else {
+              <button type="button" class="small danger" [disabled]="busy()" (click)="askHide(item)">Masquer</button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+    @if (p.total > p.limit) {
+      <nav class="pager" aria-label="Pagination de la file de modération">
+        <button type="button" class="small" [disabled]="p.offset === 0 || loading()" (click)="move(-1)">← Précédent</button>
+        <span class="muted">{{ range() }}</span>
+        <button type="button" class="small" [disabled]="p.offset + p.items.length >= p.total || loading()" (click)="move(1)">Suivant →</button>
+      </nav>
+    }
+  }
+</section>
+
+@if (preview(); as item) {
+  <div class="pg-backdrop" (click)="preview.set(null)">
+    <section class="pg-dialog" role="dialog" aria-modal="true" aria-labelledby="mod-preview-title" appDialog (dismiss)="preview.set(null)" (click)="$event.stopPropagation()">
+      <button type="button" class="pg-dialog-close" (click)="preview.set(null)" aria-label="Fermer">×</button>
+      <h2 id="mod-preview-title">{{ label(item) }}</h2>
+      @if (item.kind === 'image' && item.url) { <img class="preview" [appSecureSrc]="item.url" [alt]="label(item)"> }
+      @if (item.title) { <p><b>{{ item.title }}</b></p> }
+      @if (item.excerpt) { <p class="excerpt">{{ item.excerpt }}</p> }
+      @if (item.is_hidden) { <p class="excerpt">Masqué le {{ item.hidden_at | date: 'dd/MM/yyyy HH:mm' }} · {{ item.hidden_reason }}</p> }
+      <div class="pg-form-actions">
+        <button type="button" class="pg-btn pg-btn--outline" (click)="preview.set(null)">Fermer</button>
+        @if (item.is_hidden) {
+          <button type="button" class="pg-btn pg-btn--primary" [disabled]="busy()" (click)="restore(item)">Rétablir</button>
+        } @else {
+          <button type="button" class="pg-btn pg-danger" (click)="askHide(item)">Masquer…</button>
+        }
+      </div>
+    </section>
+  </div>
+}
+
+@if (hiding(); as item) {
+  <div class="pg-backdrop" (click)="hiding.set(null)">
+    <section class="pg-dialog" role="dialog" aria-modal="true" aria-labelledby="mod-hide-title" appDialog (dismiss)="hiding.set(null)" (click)="$event.stopPropagation()">
+      <button type="button" class="pg-dialog-close" (click)="hiding.set(null)" aria-label="Fermer">×</button>
+      <h2 id="mod-hide-title">Masquer : {{ label(item) }}</h2>
+      <p class="muted">Le contenu disparaîtra de la carte, des listes, de la fiche publique et des statistiques publiques. L’auteur recevra le motif.</p>
+      @if (formError(); as e) { <p class="pg-alert" role="alert">{{ e }}</p> }
+      <form class="pg-form" (ngSubmit)="confirmHide()">
+        <label>Motif (obligatoire)
+          <textarea name="reason" rows="3" maxlength="500" required [(ngModel)]="reason" placeholder="ex. Plaque d’immatriculation lisible"></textarea>
+        </label>
+        <div class="pg-form-actions">
+          <button type="button" class="pg-btn pg-btn--outline" (click)="hiding.set(null)">Annuler</button>
+          <button type="submit" class="pg-btn pg-danger" [disabled]="busy() || !reason.trim()">Masquer</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

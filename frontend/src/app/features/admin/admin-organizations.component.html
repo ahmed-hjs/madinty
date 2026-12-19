@@ -1,0 +1,69 @@
+<section class="section">
+  <div class="head">
+    <div>
+      <h2 class="pg-h2">Organismes &amp; équipes</h2>
+      <p class="muted">Chaque organisme dispose d’une page publique. Une suppression n’est possible qu’une fois ses catégories, comptes et équipes réaffectés.</p>
+    </div>
+    <button type="button" class="pg-btn pg-btn--primary" (click)="openCreate()">+ Nouvel organisme</button>
+  </div>
+
+  @if (!organizations().length) {
+    <p class="pg-state">Aucun organisme enregistré.</p>
+  }
+  <ul class="cards">
+    @for (o of organizations(); track o.id) {
+      <li class="pg-card card">
+        <h3>{{ o.name }}</h3>
+        <p class="muted">{{ o.type || 'Type non précisé' }}</p>
+        <div class="chips">
+          <span>{{ o.categories }} catégorie(s)</span><span>{{ o.teams }} équipe(s)</span>
+          <span>{{ o.users }} compte(s)</span><span>{{ o.interventions }} intervention(s)</span>
+        </div>
+        <div class="row">
+          @if (o.slug) { <a class="link" [routerLink]="['/organismes', o.slug]">Page publique ↗</a> }
+          <button type="button" class="small" (click)="openEdit(o)">Modifier</button>
+          <button type="button" class="small danger" (click)="askDelete(o)">Supprimer</button>
+        </div>
+      </li>
+    }
+  </ul>
+</section>
+
+@if (draft(); as d) {
+  <div class="pg-backdrop" (click)="draft.set(null)">
+    <section class="pg-dialog" role="dialog" aria-modal="true" aria-labelledby="org-form-title" appDialog (dismiss)="draft.set(null)" (click)="$event.stopPropagation()">
+      <button type="button" class="pg-dialog-close" (click)="draft.set(null)" aria-label="Fermer">×</button>
+      <p class="pg-eyebrow">Organismes</p>
+      <h2 id="org-form-title">{{ d.id ? 'Modifier l’organisme' : 'Nouvel organisme' }}</h2>
+      @if (formError(); as e) { <p class="pg-alert" role="alert">{{ e }}</p> }
+      <form class="pg-form" (ngSubmit)="save()">
+        <label>Nom<input name="org_name" required minlength="2" maxlength="255" [ngModel]="d.name" (ngModelChange)="patch({ name: $event })"></label>
+        @if (d.id) { <p class="muted">Changer le nom régénère l’adresse de la page publique.</p> }
+        <label>Type<input name="org_type" maxlength="100" placeholder="ex. Entreprise publique" [ngModel]="d.type" (ngModelChange)="patch({ type: $event })"></label>
+        <label>Description<textarea name="org_description" rows="3" maxlength="2000" [ngModel]="d.description" (ngModelChange)="patch({ description: $event })"></textarea></label>
+        <label>E-mail public<input name="org_email" type="email" maxlength="255" autocomplete="off" [ngModel]="d.public_email" (ngModelChange)="patch({ public_email: $event })"></label>
+        <label>Téléphone public<input name="org_phone" type="tel" maxlength="50" [ngModel]="d.public_phone" (ngModelChange)="patch({ public_phone: $event })"></label>
+        <label>Horaires d’ouverture<input name="org_hours" maxlength="255" placeholder="ex. Lun-Ven : 08h00-15h00" [ngModel]="d.opening_hours" (ngModelChange)="patch({ opening_hours: $event })"></label>
+        <div class="pg-form-actions">
+          <button type="button" class="pg-btn pg-btn--outline" (click)="draft.set(null)">Annuler</button>
+          <button type="submit" class="pg-btn pg-btn--primary" [disabled]="busy()">Enregistrer</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (deleting(); as o) {
+  <div class="pg-backdrop" (click)="deleting.set(null)">
+    <section class="pg-dialog" role="alertdialog" aria-modal="true" aria-labelledby="org-del-title" aria-describedby="org-del-desc" appDialog (dismiss)="deleting.set(null)" (click)="$event.stopPropagation()">
+      <button type="button" class="pg-dialog-close" (click)="deleting.set(null)" aria-label="Fermer">×</button>
+      <h2 id="org-del-title">Supprimer « {{ o.name }} » ?</h2>
+      <p id="org-del-desc">Cette action est définitive et sera inscrite au journal d’audit. Elle est refusée tant que l’organisme a des catégories, des comptes, des équipes ou des interventions.</p>
+      @if (formError(); as e) { <p class="pg-alert" role="alert">{{ e }}</p> }
+      <div class="pg-form-actions">
+        <button type="button" class="pg-btn pg-btn--outline" data-autofocus (click)="deleting.set(null)">Annuler</button>
+        <button type="button" class="pg-btn pg-danger" [disabled]="busy()" (click)="confirmDelete()">Supprimer définitivement</button>
+      </div>
+    </section>
+  </div>
+}

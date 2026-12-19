@@ -19,8 +19,11 @@ import { AuthService } from '../../core/services/auth.service';
 import { apiErrorMessage } from '../../core/utils/errors';
 import { SiteFooterComponent } from '../../shared/site-footer/site-footer.component';
 import { SiteHeaderComponent } from '../../shared/site-header/site-header.component';
+import { DialogDirective } from '../../shared/dialog/dialog.directive';
+import { AdminModerationComponent } from './admin-moderation.component';
+import { AdminOrganizationsComponent } from './admin-organizations.component';
 
-type Tab = 'overview' | 'users' | 'organizations' | 'categories' | 'contests' | 'settings' | 'audit';
+type Tab = 'overview' | 'users' | 'organizations' | 'categories' | 'moderation' | 'contests' | 'settings' | 'audit';
 type CategoryDraft = {
   label: string;
   organization_id: number;
@@ -31,7 +34,10 @@ type CategoryDraft = {
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, FormsModule, JsonPipe, KeyValuePipe, SiteHeaderComponent, SiteFooterComponent],
+  imports: [
+    DatePipe, DecimalPipe, FormsModule, JsonPipe, KeyValuePipe, SiteHeaderComponent, SiteFooterComponent,
+    DialogDirective, AdminOrganizationsComponent, AdminModerationComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin.component.html',
   styleUrl: './admin.component.scss',
@@ -239,6 +245,11 @@ export class AdminComponent {
 
   protected setContestationReason(id: number, reason: string): void {
     this.contestReasons.update((values) => ({ ...values, [id]: reason }));
+  }
+
+  protected onOrganizationsChanged(message: string): void {
+    this.load();
+    this.notice.set(message);
   }
 
   protected isCurrentUser(user: AdminUser): boolean {
