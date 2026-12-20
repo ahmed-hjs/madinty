@@ -217,7 +217,7 @@ CREATE TABLE "REPORT_IMAGES" (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_images_hidden_reason CHECK (NOT is_hidden OR length(btrim(COALESCE(hidden_reason, ''))) > 0),
     CONSTRAINT chk_images_kind CHECK (
-        (context = 'Intervention' AND kind IS NOT NULL)
+        (context = 'Intervention' AND (kind IS NOT NULL OR mime_type = 'application/pdf'))
         OR (context <> 'Intervention' AND kind IS NULL)
     )
 );

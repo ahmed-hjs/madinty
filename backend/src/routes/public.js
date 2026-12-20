@@ -2,6 +2,7 @@ const router = require('express').Router();
 const rateLimit = require('express-rate-limit');
 const { body } = require('express-validator');
 const db = require('../config/db');
+const { sendMail } = require('../lib/mailer');
 const validate = require('../middleware/validate');
 const { HttpError, wrap } = require('../lib/http');
 
@@ -77,23 +78,12 @@ router.post(
   validate,
   wrap(async (req, res) => {
     const { name, email, subject, message } = req.body;
-    if (process.env.SMTP_HOST) {
-      const nodemailer = require('nodemailer');
-      const transport = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: Number(process.env.SMTP_PORT) || 587,
-        auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
-      });
-      await transport.sendMail({
-        from: process.env.SMTP_FROM || 'MADINTY <no-reply@madinty.tn>',
-        to: process.env.CONTACT_TO || process.env.SMTP_USER,
-        replyTo: email,
-        subject: `[MADINTY Contact] ${subject}`,
-        text: `De : ${name} <${email}>\n\n${message}`,
-      });
-    } else {
-      console.log(`[DEV] Message de contact de ${name} <${email}> — ${subject}\n${message}`);
-    }
+    await sendMail({
+      to: process.env.CONTACT_TO || process.env.SMTP_USER || 'contact@madinty.tn',
+      replyTo: email,
+      subject: `[MADINTY Contact] ${subject}`,
+      text: `De : ${name} <${email}>\n\n${message}`,
+    });
     res.status(201).json({ message: 'Message envoyé.' });
   })
 );

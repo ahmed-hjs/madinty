@@ -156,7 +156,7 @@ export class AdminService {
     return this.http.get<AdminSetting[]>(`${this.base}/settings`);
   }
 
-  updateSetting(key: string, value: number): Observable<AdminSetting> {
+  updateSetting(key: string, value: number | string): Observable<AdminSetting> {
     return this.http.put<AdminSetting>(`${this.base}/settings/${encodeURIComponent(key)}`, { value });
   }
 

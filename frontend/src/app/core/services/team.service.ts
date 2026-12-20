@@ -35,7 +35,7 @@ export interface TeamInterventionDetail extends TeamIntervention {
     longitude: number | string;
     category_label: string;
   };
-  images: { id: number; context: 'Signalement' | 'Intervention'; kind: 'Avant' | 'Après' | null; url: string }[];
+  images: { id: number; context: 'Signalement' | 'Intervention'; kind: 'Avant' | 'Après' | null; url: string; mime_type?: string | null; size_bytes?: number | null }[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -62,6 +62,12 @@ export class TeamService {
     form.append('kind', kind);
     files.forEach((file) => form.append('photos', file, file.name));
     return this.http.post<{ id: number; kind: string; url: string }[]>(`${this.base}/interventions/${id}/images`, form);
+  }
+
+  uploadDocuments(id: number, files: File[]): Observable<{ id: number; url: string }[]> {
+    const form = new FormData();
+    files.forEach((file) => form.append('documents', file, file.name));
+    return this.http.post<{ id: number; url: string }[]>(`${this.base}/interventions/${id}/documents`, form);
   }
 
   submit(id: number, work_report: string): Observable<{ status: string }> {

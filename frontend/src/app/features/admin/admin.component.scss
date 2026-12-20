@@ -64,6 +64,9 @@ table { width: 100%; border-collapse: collapse; background: var(--glass-bg); tex
 .contest-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .ref { color: var(--muted); font-size: 12px; font-weight: 700; }
 .contest-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.check { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+.setting-form label.check input { width: 18px; height: 18px; min-height: 0; padding: 0; accent-color: var(--blue); }
+.setting-card + .setting-card { margin-top: 18px; }
 .setting-card { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: center; }
 .setting-form { display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
   label { font-size: 13px; font-weight: 700; }

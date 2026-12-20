@@ -269,14 +269,21 @@
       @if (i.instructions) { <p class="note"><b>Instructions :</b> {{ i.instructions }}</p> }
       <h3>Photos avant / après</h3>
       <div class="photos">
-        @for (image of i.images; track image.id) {
+        @for (image of interventionPhotos(i); track image.id) {
           <figure>
             <a [href]="imageUrl(image.url)" target="_blank" rel="noopener noreferrer"><img [src]="imageUrl(image.url)" [alt]="'Photo ' + (image.kind || 'intervention')" loading="lazy"></a>
             <figcaption>{{ image.kind || 'Photo' }}</figcaption>
           </figure>
         }
-        @if (!i.images.length) { <span class="meta">Aucune photo jointe.</span> }
+        @if (!interventionPhotos(i).length) { <span class="meta">Aucune photo jointe.</span> }
       </div>
+      <h3>Pièces justificatives</h3>
+      <ul class="docs">
+        @for (doc of interventionDocuments(i); track doc.id; let n = $index) {
+          <li><button type="button" class="doc" [appSecureOpen]="doc.url">Document {{ n + 1 }} (PDF)</button></li>
+        }
+        @if (!interventionDocuments(i).length) { <li class="meta">Aucune pièce justificative.</li> }
+      </ul>
       @if (i.history.length) {
         <div class="history">
           <h3>Historique</h3>

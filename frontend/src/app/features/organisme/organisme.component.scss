@@ -68,3 +68,10 @@
   legend { padding: 0 4px; font-weight: 700; } label { flex-direction: row !important; align-items: flex-start; font-weight: 400 !important; }
   input { width: auto !important; min-height: 0 !important; margin-top: 3px; }
 }
+
+.docs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.doc {
+  padding: 8px 14px; min-height: 40px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--card); color: var(--blue); font: inherit; font-weight: 600; cursor: pointer;
+  &:hover { border-color: var(--blue); }
+}

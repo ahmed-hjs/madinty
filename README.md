@@ -47,6 +47,9 @@ Projet Web – Sup'Com, Groupe 4 (Haj Said Ahmed, Laouini Rawand), encadré par 
 
 Règles appliquées :
 - **Regroupement (RG-16, RG-17)** : toujours décidé par un humain. Le doublon garde son statut d'origine et c'est `duplicate_of_id` qui le marque comme regroupé. Il est exclu de la carte, des listes de travail, des indicateurs et des statistiques. Ses soutiens et son auteur rejoignent le dossier principal, et ce transfert reste acquis en cas d'annulation.
+- **Score de priorité (F-21)** : la gravité et le risque se règlent par catégorie ; le poids des soutiens et de l'ancienneté se règle dans Administration → Paramètres. Chaque changement recalcule le score des dossiers ouverts.
+- **Pièces justificatives (F-26)** : le responsable d'équipe joint des PDF (devis, procès-verbal, facture ; 3 fichiers, 10 Mo au plus) à sa mission. Ils ne sont visibles que par l'équipe, l'organisme et l'administration, jamais sur la fiche publique.
+- **Notifications par e-mail (F-32)** : activables dans Administration → Paramètres. L'envoi passe par le serveur SMTP du backend (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) ; sans `SMTP_HOST`, l'e-mail est écrit dans le journal du backend.
 - **Modération (F-37, §11)** : un contenu masqué disparaît de toutes les vues publiques (carte, fiche, statistiques, `GET /api/images/:id`). Il reste visible pour son auteur, l'organisme concerné et l'administration. L'auteur est notifié et l'action est inscrite au journal d'audit.
 - **Organismes** : le slug est généré depuis le nom (minuscules, sans accents) et régénéré si le nom change. La suppression est refusée (409) tant qu'il reste des catégories, des comptes, des équipes ou des interventions ; aucune cascade n'a lieu.
 
@@ -123,7 +126,8 @@ madinty/
 │   │   ├── app.test.js         API testée en mémoire
 │   │   ├── smoke.js            Scénario réel de bout en bout
 │   │   ├── smoke_workflow.js   Parcours complet d'un signalement
-│   │   └── smoke_gaps.js       Doublons, modération, organismes, équipes, indicateurs
+│   │   ├── smoke_gaps.js       Doublons, modération, organismes, équipes, indicateurs
+│   │   └── smoke_completude.js Poids du score, pièces justificatives PDF, e-mails
 │   ├── uploads/                Photos envoyées (non versionnées)
 │   └── src/
 │       ├── index.js            Point d'entrée
@@ -248,6 +252,7 @@ npm run test:smoke    # scénarios de bout en bout, application lancée
 | `tests/smoke.js` | Scénario réel : santé de l'API, catégories, connexion, signalements | Application lancée avec `docker compose up` |
 | `tests/smoke_workflow.js` | Parcours complet : signalement, acceptation, intervention, détail côté organisme, validation, confirmation | Application lancée avec `docker compose up` |
 | `tests/smoke_gaps.js` | Assertions : regroupement accepté puis refusé (cible close, autre organisme, chaîne) et annulé, « pas un doublon », masquer et rétablir (absent de `/api/public/*`), CRUD organisme avec suppression refusée (409), filtres des indicateurs, équipe avec responsable d’un autre organisme (refusée) | Application lancée, base réinitialisée |
+| `tests/smoke_completude.js` | Poids du score réglables et recalcul, pièce justificative PDF (faux PDF refusé, accès réservé, absente de la fiche publique), activation des e-mails | Application lancée avec `docker compose up` |
 
 `tests/app.test.js` couvre aussi, sans base de données, les fonctions pures : génération des slugs, formule de charge des équipes et période des indicateurs.
 

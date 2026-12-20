@@ -55,3 +55,13 @@
   .mission-side { align-items: flex-start; }
   .drawer { width: 100%; padding: 24px 18px; }
 }
+
+.docs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.doc {
+  display: inline-flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 44px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--blue);
+  font: inherit; font-weight: 600; cursor: pointer;
+  span { color: var(--muted); font-weight: 400; font-size: 13px; }
+  &:hover { border-color: var(--blue); }
+}
+.doc-upload { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 12px; }

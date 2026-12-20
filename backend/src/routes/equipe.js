@@ -4,7 +4,7 @@ const db = require('../config/db');
 const validate = require('../middleware/validate');
 const { requireAuth, requireRole, ROLES } = require('../middleware/auth');
 const { HttpError, wrap } = require('../lib/http');
-const { upload, saveImages, discard } = require('../lib/upload');
+const { upload, uploadDocument, saveImages, saveDocuments, discard } = require('../lib/upload');
 const { notify, notifyOrganization } = require('../lib/notify');
 const { changeInterventionStatus, getTeamIntervention } = require('../lib/workflow');
 
@@ -37,7 +37,7 @@ router.get('/interventions/:id', [idParam], validate, wrap(async (req, res) => {
       `SELECT r.id, r.reference, r.title, r.description, r.address, r.latitude, r.longitude, c.label AS category_label
          FROM "REPORTS" r JOIN "CATEGORIES" c ON c.id = r.category_id WHERE r.id = $1`, [iv.report_id]),
     db.query(
-      `SELECT id, context, kind FROM "REPORT_IMAGES"
+      `SELECT id, context, kind, mime_type, size_bytes FROM "REPORT_IMAGES"
         WHERE intervention_id = $1 OR (report_id = $2 AND context = 'Signalement' AND NOT is_hidden)
         ORDER BY id`, [iv.id, iv.report_id]),
   ]);
@@ -81,6 +81,22 @@ router.post('/interventions/:id/images', upload.array('photos', 5), wrap(async (
       const iv = await getTeamIntervention(client, parseInt(req.params.id, 10) || 0, req.user.id);
       if (iv.status === 'Terminée') throw new HttpError(409, 'Mission terminée.');
       return saveImages(client, files, { context: 'Intervention', kind: req.body.kind, interventionId: iv.id, userId: req.user.id });
+    });
+    res.status(201).json(saved);
+  } catch (err) {
+    discard(files);
+    throw err;
+  }
+}));
+
+router.post('/interventions/:id/documents', uploadDocument.array('documents', 3), wrap(async (req, res) => {
+  const files = req.files || [];
+  try {
+    if (!files.length) throw new HttpError(400, 'Aucun document envoyé.');
+    const saved = await db.tx(async (client) => {
+      const iv = await getTeamIntervention(client, parseInt(req.params.id, 10) || 0, req.user.id);
+      if (iv.status === 'Terminée') throw new HttpError(409, 'Mission terminée.');
+      return saveDocuments(client, files, { context: 'Intervention', interventionId: iv.id, userId: req.user.id });
     });
     res.status(201).json(saved);
   } catch (err) {

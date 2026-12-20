@@ -212,9 +212,28 @@
           <span class="muted">Soit environ {{ (contestDelayMinutes / 1440) | number:'1.0-1' }} jour(s)</span>
           <button type="submit" class="pg-btn pg-btn--primary" [disabled]="busy() || contestDelayMinutes < 1 || contestDelayMinutes > 525600">Enregistrer</button>
         </form>
-        @for (setting of settings(); track setting.key) {
-          <p class="hint">Dernière mise à jour : {{ setting.updated_at | date:'dd/MM/yyyy HH:mm' }}</p>
-        }
+        @if (settingDate('contest_delay_minutes'); as date) { <p class="hint">Dernière mise à jour : {{ date | date:'dd/MM/yyyy HH:mm' }}</p> }
+      </section>
+
+      <section class="pg-card setting-card">
+        <div><h2 class="pg-h2">Score de priorité</h2><p class="muted">Le score indicatif combine la gravité et le risque de la catégorie, le nombre de soutiens et l’ancienneté du signalement. Réglez ici le poids des deux derniers critères ; la gravité et le risque se règlent dans l’onglet Catégories.</p></div>
+        <form class="setting-form" (ngSubmit)="savePriorityWeights()">
+          <label for="w-supports">Points par soutien (10 soutiens au plus)</label>
+          <input id="w-supports" name="w_supports" type="number" min="0" max="10" step="0.5" required [(ngModel)]="weightSupports">
+          <label for="w-age">Points par jour d’ancienneté (10 jours au plus)</label>
+          <input id="w-age" name="w_age" type="number" min="0" max="10" step="0.5" required [(ngModel)]="weightAge">
+          <button type="submit" class="pg-btn pg-btn--primary" [disabled]="busy() || !validWeight(weightSupports) || !validWeight(weightAge)">Enregistrer et recalculer</button>
+        </form>
+        @if (settingDate('priority_weight_supports'); as date) { <p class="hint">Dernière mise à jour : {{ date | date:'dd/MM/yyyy HH:mm' }}</p> }
+      </section>
+
+      <section class="pg-card setting-card">
+        <div><h2 class="pg-h2">Notifications par e-mail</h2><p class="muted">Quand l’option est active, chaque notification de l’application est aussi envoyée par e-mail à son destinataire. L’envoi utilise le serveur SMTP configuré pour le backend (variables SMTP_HOST, SMTP_USER…).</p></div>
+        <form class="setting-form" (ngSubmit)="saveEmailNotifications()">
+          <label class="check"><input type="checkbox" name="email_notifications" [(ngModel)]="emailNotifications"> Envoyer une copie des notifications par e-mail</label>
+          <button type="submit" class="pg-btn pg-btn--primary" [disabled]="busy()">Enregistrer</button>
+        </form>
+        @if (settingDate('email_notifications'); as date) { <p class="hint">Dernière mise à jour : {{ date | date:'dd/MM/yyyy HH:mm' }}</p> }
       </section>
     }
 
