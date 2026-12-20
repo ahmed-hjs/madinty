@@ -26,9 +26,6 @@
     </nav>
 
     <div class="actions">
-      <button type="button" class="lang" aria-label="Langue : français">
-        FR <app-icon name="chevron" [size]="12" [stroke]="2.2" />
-      </button>
       @if (auth.user(); as user) {
         <div class="profile-wrap">
           <button

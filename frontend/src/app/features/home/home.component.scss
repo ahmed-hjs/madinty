@@ -99,20 +99,6 @@
   gap: 10px;
 }
 
-.lang {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text);
-  font: 600 13px/1 var(--font);
-  cursor: pointer;
-}
-
 .btn {
   display: inline-flex;
   align-items: center;
