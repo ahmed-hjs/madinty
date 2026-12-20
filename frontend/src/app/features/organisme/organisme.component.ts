@@ -22,6 +22,7 @@ import { toStatusId, timeAgo } from '../../core/models/report.model';
 import { PossibleDuplicate } from '../../core/models/organisme.model';
 import { DialogDirective } from '../../shared/dialog/dialog.directive';
 import { SecureSrcDirective } from '../../shared/secure-image/secure-src.directive';
+import { SecureOpenDirective } from '../../shared/secure-image/secure-open.directive';
 import { SiteFooterComponent } from '../../shared/site-footer/site-footer.component';
 import { SiteHeaderComponent } from '../../shared/site-header/site-header.component';
 import { OrgNavComponent } from './org-nav.component';
@@ -41,7 +42,7 @@ interface MergeDraft {
 @Component({
   selector: 'app-organisme',
   standalone: true,
-  imports: [FormsModule, DatePipe, SiteHeaderComponent, SiteFooterComponent, OrgNavComponent, DialogDirective, SecureSrcDirective],
+  imports: [FormsModule, DatePipe, SiteHeaderComponent, SiteFooterComponent, OrgNavComponent, DialogDirective, SecureSrcDirective, SecureOpenDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './organisme.component.html',
   styleUrl: './organisme.component.scss',
@@ -291,6 +292,14 @@ export class OrganismeComponent {
       next: (v) => this.selectedIntervention.set(v),
       error: (e: HttpErrorResponse) => this.actionError.set(apiErrorMessage(e)),
     });
+  }
+
+  protected interventionPhotos(i: OrganizationInterventionDetail) {
+    return i.images.filter((image) => image.mime_type !== 'application/pdf');
+  }
+
+  protected interventionDocuments(i: OrganizationInterventionDetail) {
+    return i.images.filter((image) => image.mime_type === 'application/pdf');
   }
 
   protected imageUrl(path: string): string {

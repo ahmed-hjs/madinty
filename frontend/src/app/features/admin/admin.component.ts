@@ -96,6 +96,9 @@ export class AdminComponent {
   protected newCategory = { label: '', organization_id: null as number | null, description: '', severity_weight: 2, risk_weight: 2 };
   protected categoryDraft: CategoryDraft = { label: '', organization_id: 0, severity_weight: 2, risk_weight: 2 };
   protected contestDelayMinutes = 10080;
+  protected weightSupports = 2;
+  protected weightAge = 1;
+  protected emailNotifications = false;
 
   constructor() {
     this.load();
@@ -128,6 +131,10 @@ export class AdminComponent {
         this.settings.set(data.settings);
         const contestSetting = data.settings.find((setting) => setting.key === 'contest_delay_minutes');
         if (contestSetting) this.contestDelayMinutes = Number(contestSetting.value);
+        const value = (key: string) => data.settings.find((setting) => setting.key === key)?.value;
+        this.weightSupports = Number(value('priority_weight_supports') ?? 2);
+        this.weightAge = Number(value('priority_weight_age') ?? 1);
+        this.emailNotifications = value('email_notifications') === 'true';
         this.auditLogs.set(data.auditLogs);
         this.loading.set(false);
       },
@@ -229,6 +236,35 @@ export class AdminComponent {
     this.run(
       this.api.updateSetting('contest_delay_minutes', this.contestDelayMinutes),
       'Le délai de contestation a été enregistré.',
+      () => this.load(),
+    );
+  }
+
+  protected settingDate(key: string): string | null {
+    return this.settings().find((setting) => setting.key === key)?.updated_at ?? null;
+  }
+
+  protected validWeight(value: number): boolean {
+    return value !== null && value >= 0 && value <= 10;
+  }
+
+  protected savePriorityWeights(): void {
+    if (this.busy()) return;
+    this.run(
+      forkJoin([
+        this.api.updateSetting('priority_weight_supports', this.weightSupports),
+        this.api.updateSetting('priority_weight_age', this.weightAge),
+      ]),
+      'Poids enregistrés : les scores des dossiers ouverts ont été recalculés.',
+      () => this.load(),
+    );
+  }
+
+  protected saveEmailNotifications(): void {
+    if (this.busy()) return;
+    this.run(
+      this.api.updateSetting('email_notifications', String(this.emailNotifications)),
+      this.emailNotifications ? 'Les notifications seront aussi envoyées par e-mail.' : 'Envoi par e-mail désactivé.',
       () => this.load(),
     );
   }

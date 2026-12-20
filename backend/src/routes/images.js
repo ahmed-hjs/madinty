@@ -26,8 +26,9 @@ router.get('/:id', optionalAuth, wrap(async (req, res) => {
   );
   const img = rows[0];
   if (!img) throw new HttpError(404, 'Image introuvable.');
-  // Photos de contestation et photos masquées : réservées aux personnes concernées par le dossier.
-  if (img.context === 'Contestation' || img.hidden) {
+  // Photos de contestation, photos masquées et pièces justificatives : réservées aux personnes concernées.
+  const isDocument = img.mime_type === 'application/pdf';
+  if (img.context === 'Contestation' || img.hidden || isDocument) {
     const u = req.user;
     const allowed = u && (u.role === 'Administrateur' || u.id === img.uploaded_by ||
       (img.hidden && u.id === img.report_author_id) ||

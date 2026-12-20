@@ -115,6 +115,7 @@ router.get(
         `SELECT i.id, i.context, i.kind, i.is_hidden, i.hidden_reason FROM "REPORT_IMAGES" i
           WHERE (i.report_id = $1 OR i.intervention_id IN (SELECT id FROM "INTERVENTIONS" WHERE report_id = $1))
             AND ($2::boolean OR NOT i.is_hidden)
+            AND i.mime_type IS DISTINCT FROM 'application/pdf'
           ORDER BY i.id`,
         [report.id, canSeeHidden]
       );

@@ -44,7 +44,10 @@ INSERT INTO "TEAMS" (organization_id, lead_id, name, domain, members_count) VALU
 ((SELECT id FROM "ORGANIZATIONS" WHERE slug = 'sonede'),             (SELECT id FROM "USERS" WHERE email = 'm.gharbi@sonede.com.tn'),        'Équipe réseaux',       'Fuite d''eau potable', 4);
 
 INSERT INTO "SETTINGS" (key, value, updated_by) VALUES
-('contest_delay_minutes', '10080', (SELECT id FROM "USERS" WHERE email = 'ahmed.hajsaid@supcom.tn'));
+('contest_delay_minutes', '10080', (SELECT id FROM "USERS" WHERE email = 'ahmed.hajsaid@supcom.tn')),
+('priority_weight_supports', '2', (SELECT id FROM "USERS" WHERE email = 'ahmed.hajsaid@supcom.tn')),
+('priority_weight_age', '1', (SELECT id FROM "USERS" WHERE email = 'ahmed.hajsaid@supcom.tn')),
+('email_notifications', 'false', (SELECT id FROM "USERS" WHERE email = 'ahmed.hajsaid@supcom.tn'));
 
 INSERT INTO "REPORTS" (id, reference, user_id, category_id, title, description, address, latitude, longitude,
                        status, priority, priority_set_by, resolution_round, resolved_at, closed_at, contest_deadline, created_at)

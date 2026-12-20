@@ -8,13 +8,14 @@ import { TeamIntervention, TeamInterventionDetail, TeamService } from '../../cor
 import { apiErrorMessage } from '../../core/utils/errors';
 import { SiteFooterComponent } from '../../shared/site-footer/site-footer.component';
 import { SiteHeaderComponent } from '../../shared/site-header/site-header.component';
+import { SecureOpenDirective } from '../../shared/secure-image/secure-open.directive';
 
 type Tab = 'a_faire' | 'en_cours' | 'terminees';
 
 @Component({
   selector: 'app-terrain',
   standalone: true,
-  imports: [DatePipe, FormsModule, RouterLink, SiteHeaderComponent, SiteFooterComponent],
+  imports: [DatePipe, FormsModule, RouterLink, SiteHeaderComponent, SiteFooterComponent, SecureOpenDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './terrain.component.html',
   styleUrl: './terrain.component.scss',
@@ -34,6 +35,8 @@ export class TerrainComponent {
   protected readonly workReport = signal('');
   protected readonly selectedPhotos = signal<File[]>([]);
   protected readonly uploadingKind = signal<'Avant' | 'Après' | null>(null);
+  protected readonly selectedDocuments = signal<File[]>([]);
+  protected readonly uploadingDocuments = signal(false);
 
   constructor() {
     this.load();
@@ -98,6 +101,7 @@ export class TerrainComponent {
   protected close(): void {
     this.selected.set(null);
     this.selectedPhotos.set([]);
+    this.selectedDocuments.set([]);
   }
 
   protected start(): void {
@@ -157,6 +161,52 @@ export class TerrainComponent {
 
   protected photos(kind: 'Avant' | 'Après') {
     return this.selected()?.images.filter((image) => image.context === 'Intervention' && image.kind === kind) || [];
+  }
+
+  protected documents() {
+    return this.selected()?.images.filter((image) => image.mime_type === 'application/pdf') || [];
+  }
+
+  protected sizeLabel(bytes: number | null | undefined): string {
+    if (!bytes) return 'PDF';
+    return bytes < 1024 * 1024 ? `PDF · ${Math.max(1, Math.round(bytes / 1024))} Ko` : `PDF · ${(bytes / 1024 / 1024).toFixed(1)} Mo`;
+  }
+
+  protected onDocumentsSelected(event: Event): void {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    const files = Array.from(input.files || []);
+    if (files.length > 3) {
+      this.actionError.set('Vous pouvez envoyer trois documents au maximum par envoi.');
+      input.value = '';
+      this.selectedDocuments.set([]);
+      return;
+    }
+    this.actionError.set(null);
+    this.selectedDocuments.set(files);
+  }
+
+  protected uploadDocuments(input: HTMLInputElement): void {
+    const item = this.selected();
+    const files = this.selectedDocuments();
+    if (!item || !files.length || this.busy()) return;
+    this.busy.set(true);
+    this.uploadingDocuments.set(true);
+    this.actionError.set(null);
+    this.api.uploadDocuments(item.id, files).subscribe({
+      next: () => {
+        this.selectedDocuments.set([]);
+        input.value = '';
+        this.reloadDetail(item.id);
+        this.uploadingDocuments.set(false);
+        this.busy.set(false);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.actionError.set(apiErrorMessage(e, 'Impossible d’envoyer les documents.'));
+        this.uploadingDocuments.set(false);
+        this.busy.set(false);
+      },
+    });
   }
 
   protected reportPhotos() {

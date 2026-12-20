@@ -442,7 +442,7 @@ router.get('/interventions/:id', [idParam], validate, wrap(async (req, res) => {
          FROM "REPORTS" r JOIN "CATEGORIES" c ON c.id = r.category_id
         WHERE r.id = $1`, [iv.report_id]),
     db.query('SELECT name FROM "TEAMS" WHERE id = $1', [iv.team_id]),
-    db.query(`SELECT id, context, kind FROM "REPORT_IMAGES" WHERE intervention_id = $1 ORDER BY id`, [iv.id]),
+    db.query(`SELECT id, context, kind, mime_type, size_bytes FROM "REPORT_IMAGES" WHERE intervention_id = $1 ORDER BY id`, [iv.id]),
     db.query(`SELECT old_status, new_status, comment, created_at FROM "INTERVENTION_HISTORY" WHERE intervention_id = $1 ORDER BY created_at, id`, [iv.id]),
   ]);
   const rep = report.rows[0];
@@ -523,7 +523,7 @@ router.post(
         return { intervention: 'En cours', report: report.status };
       }
       if (!iv.work_report || !iv.work_report.trim()) throw new HttpError(409, 'Compte rendu manquant (RG-10).');
-      const photos = await client.query('SELECT COUNT(*)::int AS n FROM "REPORT_IMAGES" WHERE intervention_id = $1', [iv.id]);
+      const photos = await client.query(`SELECT COUNT(*)::int AS n FROM "REPORT_IMAGES" WHERE intervention_id = $1 AND kind IS NOT NULL`, [iv.id]);
       if (photos.rows[0].n === 0 && req.body.allow_without_photo !== true) {
         throw new HttpError(409, 'Aucune preuve photo jointe. Renvoyez à l’équipe ou confirmez avec allow_without_photo.');
       }

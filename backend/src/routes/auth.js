@@ -5,6 +5,7 @@ const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const { body, validationResult } = require('express-validator');
 const db = require('../config/db');
+const { sendMail } = require('../lib/mailer');
 const validate = require('../middleware/validate');
 const { requireAuth, ROLES } = require('../middleware/auth');
 
@@ -99,18 +100,9 @@ const strongPassword = (field) =>
     .matches(/[0-9]/).withMessage('Un chiffre requis.');
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex');
 
-async function sendResetMail(email, link) {
-  if (!process.env.SMTP_HOST) {
-    console.log(`[DEV] Lien de réinitialisation pour ${email} : ${link}`);
-    return;
-  }
-  const nodemailer = require('nodemailer');
-  const transport = nodemailer.createTransport({
-    host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT) || 587,
-    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
-  });
-  await transport.sendMail({
-    from: process.env.SMTP_FROM || 'MADINTY <no-reply@madinty.tn>', to: email,
+function sendResetMail(email, link) {
+  return sendMail({
+    to: email,
     subject: 'Réinitialisation de votre mot de passe MADINTY',
     text: `Pour choisir un nouveau mot de passe (lien valable 30 minutes) : ${link}`,
   });

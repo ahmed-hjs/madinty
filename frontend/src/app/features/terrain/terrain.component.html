@@ -126,6 +126,25 @@
         </div>
       </section>
 
+      <section class="photo-section">
+        <h3>Pièces justificatives</h3>
+        <ul class="docs">
+          @for (doc of documents(); track doc.id; let n = $index) {
+            <li><button type="button" class="doc" [appSecureOpen]="doc.url">Document {{ n + 1 }}<span>{{ sizeLabel(doc.size_bytes) }}</span></button></li>
+          }
+          @if (!documents().length) { <li class="meta">Aucune pièce justificative (devis, procès-verbal, facture…).</li> }
+        </ul>
+        @if (mission.status !== 'À valider' && mission.status !== 'Terminée') {
+          <div class="doc-upload">
+            <input #docInput type="file" accept="application/pdf" multiple (change)="onDocumentsSelected($event)" aria-label="Choisir des pièces justificatives au format PDF">
+            @if (selectedDocuments().length) {
+              <button type="button" class="pg-btn pg-btn--outline" [disabled]="busy()" (click)="uploadDocuments(docInput)">{{ uploadingDocuments() ? 'Envoi…' : 'Ajouter ' + selectedDocuments().length + ' document(s)' }}</button>
+            }
+            <p class="meta">PDF uniquement, trois fichiers au plus, 10 Mo maximum par fichier.</p>
+          </div>
+        }
+      </section>
+
       @if (mission.status !== 'À valider' && mission.status !== 'Terminée') {
         <section class="action-box">
           <h3>Compte rendu de l’intervention</h3>

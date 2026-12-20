@@ -74,7 +74,7 @@ export interface OrganizationInterventionDetail extends OrganizationIntervention
   instructions: string | null;
   submitted_at: string | null;
   report: { title: string; address: string | null; description: string; category_label: string };
-  images: { id: number; context: string; kind: string | null; url: string }[];
+  images: { id: number; context: string; kind: string | null; url: string; mime_type?: string | null; size_bytes?: number | null }[];
   history: { old_status: string | null; new_status: string; comment: string | null; created_at: string }[];
 }
 

@@ -8,6 +8,7 @@ const { HttpError, wrap } = require('../lib/http');
 const audit = require('../lib/audit');
 const { notify } = require('../lib/notify');
 const { uniqueSlug } = require('../lib/slug');
+const { refreshOpenScores } = require('../lib/priority');
 const { decideContestation } = require('./organisme');
 
 router.use(requireAuth, requireRole(ROLES.ADMIN));
@@ -204,7 +205,7 @@ router.get(
                     FROM "REPORT_IMAGES" i
                     LEFT JOIN "INTERVENTIONS" iv ON iv.id = i.intervention_id
                     LEFT JOIN "REPORTS" rr ON rr.id = COALESCE(i.report_id, iv.report_id)
-                   WHERE i.context <> 'Contestation' AND ${vis('i')}`);
+                   WHERE i.context <> 'Contestation' AND i.mime_type IS DISTINCT FROM 'application/pdf' AND ${vis('i')}`);
     }
     const union = parts.join(' UNION ALL ');
     const { rows } = await db.query(
@@ -310,6 +311,7 @@ router.patch(
         WHERE id = $1 RETURNING *`,
       [req.params.id, b.organization_id ?? null, b.is_active ?? null, b.label ?? null, b.severity_weight ?? null, b.risk_weight ?? null]);
     if (!rows[0]) throw new HttpError(404, 'Catégorie introuvable.');
+    if (b.severity_weight != null || b.risk_weight != null) await refreshOpenScores(db);
     res.json(rows[0]);
   })
 );
@@ -319,9 +321,23 @@ router.get('/settings', wrap(async (_req, res) => {
   res.json(rows);
 }));
 
+const SETTING_RULES = {
+  contest_delay_minutes: { test: (v) => /^\d+$/.test(v) && +v >= 1 && +v <= 525600, error: 'Nombre de minutes entre 1 et 525600.' },
+  priority_weight_supports: { test: (v) => /^\d+(\.\d+)?$/.test(v) && +v <= 10, error: 'Poids entre 0 et 10.' },
+  priority_weight_age: { test: (v) => /^\d+(\.\d+)?$/.test(v) && +v <= 10, error: 'Poids entre 0 et 10.' },
+  email_notifications: { test: (v) => v === 'true' || v === 'false', error: 'Valeur attendue : true ou false.' },
+};
+
 router.put(
   '/settings/:key',
-  [param('key').isIn(['contest_delay_minutes']), body('value').isInt({ min: 1, max: 525600 }).withMessage('Nombre de minutes entre 1 et 525600.')],
+  [
+    param('key').isIn(Object.keys(SETTING_RULES)),
+    body('value').customSanitizer(String).custom((v, { req }) => {
+      const rule = SETTING_RULES[req.params.key];
+      if (rule && !rule.test(v)) throw new Error(rule.error);
+      return true;
+    }),
+  ],
   validate,
   wrap(async (req, res) => {
     const row = await db.tx(async (client) => {
@@ -329,7 +345,8 @@ router.put(
         `INSERT INTO "SETTINGS" (key, value, updated_by) VALUES ($1, $2, $3)
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = CURRENT_TIMESTAMP
          RETURNING key, value, updated_at`,
-        [req.params.key, String(req.body.value), req.user.id]);
+        [req.params.key, req.body.value, req.user.id]);
+      if (req.params.key.startsWith('priority_weight_')) await refreshOpenScores(client);
       await audit(client, req.user.id, 'setting.update', 'SETTINGS', null, { key: req.params.key, value: req.body.value });
       return rows[0];
     });
